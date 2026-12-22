@@ -9,6 +9,8 @@ pub mod auth;
 mod error;
 pub mod wire;
 
+use std::time::Duration;
+
 use music_core::{Album, AlbumId, Artist, ArtistId, Track, TrackId};
 use reqwest::Client as Http;
 use url::Url;
@@ -20,6 +22,10 @@ pub use wire::{
 
 const CLIENT_NAME: &str = "crates-music";
 const PROTOCOL_VERSION: &str = "1.16.1";
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// Deadline for one JSON request, body included. Audio downloads go
+/// through [`Client::http`] and set their own.
+const METADATA_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug)]
 pub struct Credentials {
@@ -66,7 +72,7 @@ struct TlsOptions {
 /// `bearer` or `tls` changes so the two compose regardless of builder-call
 /// order (a naive per-method rebuild would clobber whichever ran first).
 fn build_http(bearer: Option<&str>, tls: &TlsOptions) -> Result<Http> {
-    let mut builder = Http::builder();
+    let mut builder = Http::builder().connect_timeout(CONNECT_TIMEOUT);
     if let Some(bearer) = bearer {
         let mut headers = reqwest::header::HeaderMap::new();
         let value = reqwest::header::HeaderValue::from_str(&format!("Bearer {bearer}"))
@@ -177,7 +183,13 @@ impl Client {
 
     async fn fetch_text(&self, method: &str, params: &[(&str, String)]) -> Result<String> {
         let url = self.build_url(method, params)?;
-        let res = self.http.get(url).send().await?.error_for_status()?;
+        let res = self
+            .http
+            .get(url)
+            .timeout(METADATA_TIMEOUT)
+            .send()
+            .await?
+            .error_for_status()?;
         Ok(res.text().await?)
     }
 

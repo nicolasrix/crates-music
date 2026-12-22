@@ -61,6 +61,7 @@ pub fn test_config_with_upstream(url: &str, username: &str, password: &str) -> C
             navidrome_url: url.to_string(),
             username: username.to_string(),
             password: password.to_string(),
+            request_timeout_seconds: music_gateway::config::default_upstream_timeout_seconds(),
         },
         cache: CacheConfig::default(),
         oauth: OauthConfig::default(),

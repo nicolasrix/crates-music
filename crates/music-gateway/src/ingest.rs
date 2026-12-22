@@ -79,6 +79,10 @@ const MIN_AUDIO_SECONDS_AFTER_TAG: u32 = 2;
 /// when `getSong` failed, which also costs us the centred `timeOffset`.
 const FALLBACK_FORCED_BITRATE: u32 = 96;
 
+/// Deadline for fetching one clip. Generous, because Navidrome transcodes
+/// as it sends, but finite so a stalled fetch cannot park a worker.
+const CLIP_TIMEOUT: Duration = Duration::from_secs(120);
+
 /// Idle backoff between queue polls. Snappy enough for manual testing
 /// while keeping per-tick cost trivial (one indexed lookup in SQLite).
 const IDLE_TICK: Duration = Duration::from_secs(5);
@@ -405,6 +409,7 @@ impl SubsonicAudioFetcher {
             .http()
             .get(url)
             .header(RANGE, range)
+            .timeout(CLIP_TIMEOUT)
             .send()
             .instrument(tracing::info_span!("fetch_clip.stream_request"))
             .await
