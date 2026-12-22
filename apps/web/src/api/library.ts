@@ -8,47 +8,8 @@
 // thumbs (api/recommend.ts): this rates the entity itself and is durable.
 // A disliked album/artist excludes all its tracks from play; a like boosts
 // them (track > album > artist contribution, applied server-side).
-//
-// Auth piggybacks on the same Bearer-with-refresh dance as events.ts /
-// recommend.ts. Copied locally for the same reason noted there (client.ts's
-// apiFetch is GET-only and Subsonic-envelope-focused).
 
-import { refreshTokens } from "../auth/oauth";
-import { clearTokens, readTokens } from "../auth/tokens";
-
-class AuthError extends Error {}
-
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
-  const tokens = readTokens();
-  if (!tokens) throw new AuthError("not signed in");
-  const doFetch = (token: string) =>
-    fetch(path, {
-      ...init,
-      headers: { ...(init?.headers ?? {}), Authorization: `Bearer ${token}` },
-    });
-
-  let res = await doFetch(tokens.accessToken);
-  if (res.status === 401) {
-    if (!tokens.refreshToken) {
-      clearTokens();
-      throw new AuthError("guest session expired");
-    }
-    try {
-      await refreshTokens(tokens.refreshToken);
-    } catch {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-    const refreshed = readTokens();
-    if (!refreshed) throw new AuthError("session expired");
-    res = await doFetch(refreshed.accessToken);
-    if (res.status === 401) {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-  }
-  return res;
-}
+import { apiFetch } from "./http";
 
 /** A durable verdict. `null` is neutral (no rating). */
 export type Rating = "like" | "dislike" | null;
@@ -84,5 +45,3 @@ export async function putRating(
   });
   if (!res.ok) throw new Error(`rating HTTP ${res.status}`);
 }
-
-export { AuthError };

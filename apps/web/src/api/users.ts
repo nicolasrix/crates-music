@@ -2,48 +2,9 @@
 // gateway's admin-tier `/v1/admin/users` surface, which is gated by
 // `require_admin` — a non-admin caller 403s, so these helpers are only
 // wired from the admin-only Users panel.
-//
-// Auth piggybacks on the same Bearer-with-refresh dance as library.ts /
-// events.ts (client.ts's apiFetch is GET-only), copied locally for the
-// same reason noted there.
 
-import { refreshTokens } from "../auth/oauth";
-import { clearTokens, readTokens } from "../auth/tokens";
+import { apiFetch } from "./http";
 import type { Role } from "./client";
-
-class AuthError extends Error {}
-
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
-  const tokens = readTokens();
-  if (!tokens) throw new AuthError("not signed in");
-  const doFetch = (token: string) =>
-    fetch(path, {
-      ...init,
-      headers: { ...(init?.headers ?? {}), Authorization: `Bearer ${token}` },
-    });
-
-  let res = await doFetch(tokens.accessToken);
-  if (res.status === 401) {
-    if (!tokens.refreshToken) {
-      clearTokens();
-      throw new AuthError("guest session expired");
-    }
-    try {
-      await refreshTokens(tokens.refreshToken);
-    } catch {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-    const refreshed = readTokens();
-    if (!refreshed) throw new AuthError("session expired");
-    res = await doFetch(refreshed.accessToken);
-    if (res.status === 401) {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-  }
-  return res;
-}
 
 /** A real account as the admin list returns it (no credential material). */
 export interface AdminUser {
@@ -108,5 +69,3 @@ export async function resetUserPassword(id: number, password: string): Promise<v
   });
   if (!res.ok) throw new Error(await errorMessage(res, "could not reset password"));
 }
-
-export { AuthError };
