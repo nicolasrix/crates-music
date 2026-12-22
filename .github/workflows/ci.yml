@@ -1,0 +1,87 @@
+# Free on GitHub-hosted runners: public repositories have unlimited minutes.
+# Third-party actions are pinned to a commit, because a tag can be moved.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: clippy
+            command: cargo clippy --workspace --all-targets --locked
+          - name: test
+            command: cargo test --workspace --locked
+    name: rust (${{ matrix.name }})
+    env:
+      # Debug info and incremental state only cost disk and cache space here.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install ALSA headers (rodio)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      # rustup reads the version and components from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.name }}
+      - run: ${{ matrix.command }}
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22 # same major as docker/gateway/Dockerfile
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build # also the only step that type-checks
+      - run: npm test
+      # Only what ships to users can fail the build. Dependabot covers tooling.
+      - run: npm audit --omit=dev --audit-level=high
+
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/embedder/pyproject.toml
+      # The dev extra uses the stub backend, so this never downloads torch.
+      - name: Embedder tests
+        working-directory: services/embedder
+        run: uv run --no-project --with-editable ".[dev]" python -m pytest
+      - name: Gateway config tests
+        run: uv run --no-project --with pytest python -m pytest -q docker/gateway
+      - name: Backup round trip
+        run: ./scripts/tests/backup-roundtrip.sh

@@ -1,0 +1,22 @@
+# Minor and patch updates are grouped into one PR per ecosystem. Major
+# updates still get their own PR, since each may need code changes.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/web
+    target-branch: dev
+    schedule: { interval: weekly }
+    groups:
+      web: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: cargo
+    directory: /
+    target-branch: dev
+    schedule: { interval: weekly }
+    groups:
+      rust: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
