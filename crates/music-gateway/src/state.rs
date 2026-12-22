@@ -376,6 +376,13 @@ impl AppState {
         self.inner.config.recommend.like_bonus_artist
     }
 
+    /// Fraction of each principal direction the ANN whitening removes,
+    /// from `[recommend] whitening_strength`. A refit must re-apply it,
+    /// since a freshly fitted transform defaults to full removal.
+    pub fn whitening_strength(&self) -> f32 {
+        self.inner.config.recommend.whitening_strength
+    }
+
     /// Default anchor-leash parameters from `[recommend] leash_tau /
     /// leash_lambda`. The `/from-seeds` handler uses these when the request
     /// omits its own `leash_tau` / `leash_lambda`, so ops can retune the leash

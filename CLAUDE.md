@@ -333,7 +333,16 @@ music-specific acoustic similarity. Done so far:
   ABTT de-coning applied to text is marginally *worse* than not de-coning
   (offline genre purity 0.44 vs ~0.57) — a possible follow-up to route the
   station query path around de-coning. The audio whitening that drives
-  `/next` stays as-is.
+  `/next` stayed as-is then (since softened — see next bullet).
+- **Soft whitening (`[recommend] whitening_strength`, default 0.5).**
+  On this catalog the top-7 PCs ABTT removes are the genre/energy axes
+  (rock↔hip-hop, punk/metal↔jazz, …), each separating metal from jazz at
+  d≈1.4–3.1 — so full removal made heavy↔jazz top-20 links 12× more
+  common. Strength scales the projection (`1.0` = classic ABTT); it is
+  applied at load, never persisted with the fit, so a refit must
+  re-apply it and a change only needs a restart (boot re-whitens the ANN).
+  It also rescales every cosine: `leash_tau` moved 0.28 → 0.40 with it, to
+  keep the same share of the library (~1.6%) inside an anchor's radius.
 - Dim is now a per-backend property (not an app constant);
   `EMBEDDER_STUB_DIM` lets the stub mimic the 768 wire shape in dev.
 - Deployment: `docker/embedder/Dockerfile.clamp3` (CPU) bakes MERT +

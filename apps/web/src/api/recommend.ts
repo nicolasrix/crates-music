@@ -1,9 +1,7 @@
 // Wrapper for the gateway's /v1/recommend/* endpoints.
 //
-// Auth: piggybacks on the same Bearer-with-refresh dance the rest of
-// the API client uses. The recommender endpoints are *not* Subsonic-
-// shaped (no envelope), so we parse raw JSON here rather than going
-// through getSubsonic.
+// The recommender endpoints are *not* Subsonic-shaped (no envelope), so
+// we parse raw JSON here rather than going through getSubsonic.
 //
 // Aggregation across seeds (Σ-similarity), random sampling, and the
 // first-indexed-wins fallback all live server-side now (gateway
@@ -11,47 +9,9 @@
 // is a thin transport layer plus client-side `getSong` hydration so
 // callers receive full Track shapes, not just track ids.
 
-import { refreshTokens } from "../auth/oauth";
-import { clearTokens, readTokens } from "../auth/tokens";
+import { apiFetch } from "./http";
 import { getSong } from "./client";
 import type { Track } from "./types";
-
-class AuthError extends Error {}
-
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
-  const tokens = readTokens();
-  if (!tokens) throw new AuthError("not signed in");
-  const doFetch = (token: string) =>
-    fetch(path, {
-      ...init,
-      headers: {
-        ...(init?.headers ?? {}),
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-  let res = await doFetch(tokens.accessToken);
-  if (res.status === 401) {
-    if (!tokens.refreshToken) {
-      clearTokens();
-      throw new AuthError("guest session expired");
-    }
-    try {
-      await refreshTokens(tokens.refreshToken);
-    } catch {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-    const refreshed = readTokens();
-    if (!refreshed) throw new AuthError("session expired");
-    res = await doFetch(refreshed.accessToken);
-    if (res.status === 401) {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-  }
-  return res;
-}
 
 async function postJson(path: string, body: unknown): Promise<Response> {
   return apiFetch(path, {

@@ -466,6 +466,17 @@ pub struct RecommendConfig {
     #[serde(default = "default_whitening_enabled")]
     pub whitening_enabled: bool,
 
+    /// Fraction of each top principal direction the whitening removes, in
+    /// `[0, 1]` (`1.0` = classic ABTT, full removal). On a music catalog
+    /// those directions are mostly genre/energy axes, so full removal
+    /// lets e.g. heavy rock seeds reach jazz (offline on the CLaMP 3
+    /// corpus: first jazz neighbour of a heavy seed at median rank 162
+    /// at 1.0 vs 463 at 0.5, while still deflating the inflated cosines).
+    /// Applied at load, not persisted with the fit, so changing it needs
+    /// no refit — the next boot re-whitens the ANN from SQLite.
+    #[serde(default = "default_whitening_strength")]
+    pub whitening_strength: f32,
+
     /// User-preference re-scoring. When true, the MMR relevance term is
     /// tilted by each candidate's affinity (likes/plays raise it,
     /// dislikes/skips lower it) — see `music_recommend::preference`.
@@ -571,6 +582,7 @@ impl Default for RecommendConfig {
         Self {
             embedding_dim: default_embedding_dim(),
             whitening_enabled: default_whitening_enabled(),
+            whitening_strength: default_whitening_strength(),
             preference_enabled: default_preference_enabled(),
             preference_weight: default_preference_weight(),
             affinity_half_life_days: default_affinity_half_life_days(),
@@ -593,6 +605,10 @@ fn default_embedding_dim() -> usize {
 
 fn default_whitening_enabled() -> bool {
     true
+}
+
+fn default_whitening_strength() -> f32 {
+    0.5
 }
 
 /// On by default since the bonus became scale-correct on the multi-seed

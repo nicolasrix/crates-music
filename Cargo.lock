@@ -2122,7 +2122,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -2174,7 +2173,6 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "music-cache",
- "music-core",
  "rodio",
  "tempfile",
  "thiserror 2.0.18",

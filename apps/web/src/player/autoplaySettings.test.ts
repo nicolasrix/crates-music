@@ -3,6 +3,8 @@ import {
   DEFAULT_AUTOPLAY_SETTINGS,
   SETTINGS_BOUNDS,
   normalizeSettings,
+  parseStoredSettings,
+  serializeSettings,
 } from "./autoplaySettings";
 
 describe("normalizeSettings", () => {
@@ -55,5 +57,22 @@ describe("normalizeSettings", () => {
       frontierWindow: 4,
       mmrLambda: 0.7,
     });
+  });
+});
+
+describe("stored settings", () => {
+  it("moves an unversioned old-default radius to the new default", () => {
+    const s = parseStoredSettings(JSON.stringify({ leashTau: 0.28, leashLambda: 20 }));
+    expect(s.leashTau).toBe(DEFAULT_AUTOPLAY_SETTINGS.leashTau);
+    expect(s.leashLambda).toBe(20);
+  });
+
+  it("keeps an unversioned radius the user changed", () => {
+    expect(parseStoredSettings(JSON.stringify({ leashTau: 0.35 })).leashTau).toBe(0.35);
+  });
+
+  it("keeps 0.28 when it was chosen after the change", () => {
+    const chosen = { ...DEFAULT_AUTOPLAY_SETTINGS, leashTau: 0.28 };
+    expect(parseStoredSettings(serializeSettings(chosen))).toEqual(chosen);
   });
 });

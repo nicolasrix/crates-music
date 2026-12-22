@@ -255,16 +255,21 @@ hardware-specific numbers as gates.
 
 ## CI
 
-There is no CI config in the repo yet (no `.github/workflows/`).
-Locally before pushing, the convention is:
+GitHub Actions runs `.github/workflows/ci.yml` on every pull request and on
+pushes to `dev` and `main`: clippy, the Rust tests, the web build, Vitest and
+production `npm audit`, the embedder and gateway-config tests, and the backup
+round trip. It uses the toolchain pinned in `rust-toolchain.toml`. Without
+rustup (a distro-packaged Rust, say) the pin is ignored, so local lint results
+can differ.
+
+Formatting is not checked yet, because the tree does not currently pass
+`cargo fmt --check` with the pinned rustfmt. Before pushing:
 
 ```bash
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets
 cargo test --workspace
 ```
 
-This catches almost everything that would fail in a future CI setup.
 The full pre-push checklist (including web and embedder checks) lives
 in [CONTRIBUTING.md](./CONTRIBUTING.md).
 

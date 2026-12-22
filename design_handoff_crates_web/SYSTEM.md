@@ -49,7 +49,7 @@ This design system describes the visual language for the React web client (and i
 - **Audience:** an audience of one (you). Built for the owner-operator who runs their own Navidrome, doesn't want a subscription, and reads stack traces for fun.
 - **Voice:** lowercase, plainspoken, slightly engineer-y. Confident without selling.
 - **Aesthetic anchors:** record sleeves, library-card catalogs, terminal UIs, the inside of an audio interface. *Not* Spotify. *Not* iOS skeumorphism.
-- **Color philosophy:** the chrome is neutral and quiet so the artwork can drive each page's mood. Every album/artist/playlist page extracts a dominant palette from the cover and tints the surrounding surface — the design system gives that mechanism the rails it needs.
+- **Color philosophy:** colorful on purpose, and the color always comes from the music. Every album/artist/playlist page extracts a palette from its cover and lets it fill the hero, the page wash and the cards. The working chrome (sidebar, tables, diagnostics) stays neutral, so the color has something to stand out against.
 
 ---
 
@@ -118,10 +118,13 @@ Vertical rhythm in dense surfaces (album track table, diagnostics) is **6px** (`
 
 ### Backgrounds
 
-- **No gradients on chrome.** Surfaces are flat solids.
-- The *only* place gradient appears: the soft top-of-page wash on detail pages, a 320px-tall vertical fade from `--art-bg` (alpha 0.6 → 0) into the chrome. This is the visual seam between artwork tint and neutral chrome.
-- **No patterns, no textures, no decorative SVG.** The cover art is the imagery.
-- Full-bleed cover-art hero on artist and playlist pages: blurred (`filter: blur(60px) saturate(1.3)`), 30% opacity, behind a `--ink-950 / 0.7` veil.
+Gradients are part of the look, with one rule: **their colors come from the artwork** (`--art-*`), never from a fixed decorative palette.
+
+- **Page wash:** a 640px-tall vertical fade on detail pages, from the cover's primary tint through its secondary hue into `--surface-0`. Its height is fixed so sticky chrome always lands on a stable background.
+- **Hero:** two radial glows, primary top-right and secondary bottom-left, over the blurred cover (`HeroBackdrop.tsx`). A light film grain hides banding, and a scrim in `--art-bg` keeps text legible on bright covers.
+- **Cards** (search heroes, similar artists, now playing): a glow-to-secondary sweep, mixed into `--surface-2` so `--fg` text keeps its contrast. Album tiles glow on hover.
+- **Neutral stays flat:** sidebar, tables, settings and diagnostics use solid surfaces. A page without artwork falls back to the same neutrals.
+- Beyond the hero grain, no patterns, textures or decorative SVG. The cover art is the imagery.
 
 ### Borders & dividers
 

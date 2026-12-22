@@ -1,44 +1,7 @@
 // Fetchers for the gateway's /v1/diagnostics/* endpoints. Returns
-// already-shaped data (no envelope unwrap). Auth is handled by the
-// shared apiFetch helper — copied locally because the existing one in
-// client.ts doesn't export apiFetch and is currently focused on the
-// Subsonic envelope. We keep this module standalone so a future
-// extraction is mechanical.
+// already-shaped data (no envelope unwrap).
 
-import { refreshTokens } from "../auth/oauth";
-import { clearTokens, readTokens } from "../auth/tokens";
-
-class AuthError extends Error {}
-
-async function apiFetch(path: string): Promise<Response> {
-  const tokens = readTokens();
-  if (!tokens) throw new AuthError("not signed in");
-
-  const doFetch = (token: string) =>
-    fetch(path, { headers: { Authorization: `Bearer ${token}` } });
-
-  let res = await doFetch(tokens.accessToken);
-  if (res.status === 401) {
-    if (!tokens.refreshToken) {
-      clearTokens();
-      throw new AuthError("guest session expired");
-    }
-    try {
-      await refreshTokens(tokens.refreshToken);
-    } catch {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-    const refreshed = readTokens();
-    if (!refreshed) throw new AuthError("session expired");
-    res = await doFetch(refreshed.accessToken);
-    if (res.status === 401) {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-  }
-  return res;
-}
+import { apiFetch } from "./http";
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await apiFetch(path);
@@ -47,12 +10,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 async function postJson<T>(path: string): Promise<T> {
-  const tokens = readTokens();
-  if (!tokens) throw new AuthError("not signed in");
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${tokens.accessToken}` },
-  });
+  const res = await apiFetch(path, { method: "POST" });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${path}`);
   return (await res.json()) as T;
 }
