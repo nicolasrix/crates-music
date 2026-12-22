@@ -31,6 +31,7 @@ these creds; per-user auth is handled separately at the OAuth layer.
 | `navidrome_url` | string | yes | Base URL, e.g. `http://nav.lan:4533`. Trailing slash optional. |
 | `username` | string | yes | Navidrome username. |
 | `password` | string | yes | Navidrome password. |
+| `request_timeout_seconds` | u64 | no (default `30`) | Deadline for a proxied Navidrome request. Browse and cover-art requests must *finish* within it, and expired browse requests fall back to a stale cached copy when there is one. Audio streams only have to *start* within it. |
 
 ### `[cache]`
 

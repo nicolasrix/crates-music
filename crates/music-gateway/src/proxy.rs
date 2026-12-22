@@ -253,7 +253,7 @@ async fn browse_proxy(
     // Miss or stale → fetch upstream, buffer body, store, return.
     let upstream_url =
         build_upstream_url(state.config(), method, client_query).map_err(|e| e.status())?;
-    let Ok(upstream) = state.http().get(upstream_url).send().await else {
+    let Ok(upstream) = buffered_get(state, upstream_url).send().await else {
         return serve_stale_or_bad_gateway(cached.as_ref());
     };
 
@@ -400,9 +400,7 @@ async fn cover_art_proxy(
 
     let upstream_url = build_upstream_url(state.config(), "getCoverArt", client_query)
         .map_err(|e| e.status())?;
-    let upstream = state
-        .http()
-        .get(upstream_url)
+    let upstream = buffered_get(state, upstream_url)
         .send()
         .await
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
@@ -595,7 +593,7 @@ async fn revalidate_placeholder(state: &AppState, key: &str, client_query: &str)
         tracing::debug!(key = %key, "revalidation skip: upstream URL build failed");
         return;
     };
-    let response = match state.http().get(upstream_url).send().await {
+    let response = match buffered_get(state, upstream_url).send().await {
         Ok(r) => r,
         Err(e) => {
             tracing::debug!(error = %e, key = %key, "revalidation skip: upstream unreachable");
@@ -795,7 +793,14 @@ async fn pass_through(
 ) -> Result<Response, StatusCode> {
     let upstream_url =
         build_upstream_url(state.config(), method, client_query).map_err(|e| e.status())?;
-    let mut request = state.http().get(upstream_url);
+    // Audio gets a deadline for its headers only: a total one would cut off
+    // long songs, and an idle one would cut off a paused listener.
+    let is_media = is_media_method(method);
+    let mut request = if is_media {
+        state.http().get(upstream_url)
+    } else {
+        buffered_get(state, upstream_url)
+    };
     // Relay the byte-range so Navidrome answers with `206 Partial Content`
     // for direct-play tracks — the mechanism that lets the browser seek.
     // (Navidrome ignores Range for transcoded streams; those degrade to a
@@ -803,9 +808,12 @@ async fn pass_through(
     if let Some(range) = &range {
         request = request.header(RANGE, range);
     }
-    let upstream = request
-        .send()
+    let upstream = tokio::time::timeout(upstream_timeout(state), request.send())
         .await
+        .map_err(|_| {
+            tracing::warn!(method, "upstream sent no response headers in time");
+            StatusCode::BAD_GATEWAY
+        })?
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
 
     let status = upstream.status();
@@ -1197,6 +1205,25 @@ fn ensure_trailing_slash(s: &str) -> String {
     } else {
         format!("{s}/")
     }
+}
+
+fn upstream_timeout(state: &AppState) -> Duration {
+    Duration::from_secs(state.config().upstream.request_timeout_seconds)
+}
+
+/// GET whose whole exchange, body included, must finish in time. Without
+/// it a Navidrome that accepts the connection and then stalls would hang
+/// the request forever: `connect_timeout` only covers the handshake.
+fn buffered_get(state: &AppState, url: Url) -> reqwest::RequestBuilder {
+    state.http().get(url).timeout(upstream_timeout(state))
+}
+
+/// Methods whose body is a file of unbounded length.
+fn is_media_method(method: &str) -> bool {
+    let method = method.strip_suffix(".view").unwrap_or(method);
+    ["stream", "download", "hls", "hls.m3u8"]
+        .iter()
+        .any(|m| method.eq_ignore_ascii_case(m))
 }
 
 pub fn build_http_client() -> reqwest::Client {

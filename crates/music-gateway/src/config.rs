@@ -258,6 +258,15 @@ pub struct UpstreamConfig {
     pub navidrome_url: String,
     pub username: String,
     pub password: String,
+    /// Longest a proxied Navidrome request may take. Browse and cover
+    /// requests must finish within it; audio streams only have to *start*
+    /// (send headers) within it, since a song legitimately runs for minutes.
+    #[serde(default = "default_upstream_timeout_seconds")]
+    pub request_timeout_seconds: u64,
+}
+
+pub fn default_upstream_timeout_seconds() -> u64 {
+    30
 }
 
 // Hand-rolled `Debug` so the upstream Navidrome password is never printed.
@@ -267,6 +276,7 @@ impl std::fmt::Debug for UpstreamConfig {
             .field("navidrome_url", &self.navidrome_url)
             .field("username", &self.username)
             .field("password", &"[REDACTED]")
+            .field("request_timeout_seconds", &self.request_timeout_seconds)
             .finish()
     }
 }
@@ -748,6 +758,7 @@ mod tests {
             navidrome_url: "http://nav.lan:4533".to_string(),
             username: "alice".to_string(),
             password: "hunter2".to_string(),
+            request_timeout_seconds: default_upstream_timeout_seconds(),
         };
         let embedder = EmbedderConfigSection {
             url: "http://gpu.lan:9000".to_string(),

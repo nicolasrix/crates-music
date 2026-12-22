@@ -28,6 +28,7 @@ fn upstream(url: &str) -> UpstreamConfig {
         navidrome_url: url.to_string(),
         username: "alice".into(),
         password: "sesame".into(),
+        request_timeout_seconds: music_gateway::config::default_upstream_timeout_seconds(),
     }
 }
 
