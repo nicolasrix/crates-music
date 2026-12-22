@@ -24,8 +24,8 @@ pub struct EnqueueRequest {
 }
 
 #[derive(Debug, Serialize)]
-pub struct EnqueueResponse {
-    pub enqueued: u64,
+struct EnqueueResponse {
+    enqueued: u64,
 }
 
 pub async fn enqueue(
