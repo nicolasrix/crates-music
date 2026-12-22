@@ -14,15 +14,8 @@
 // Collapsing the last two would render a transient outage as a permanent
 // absence, which is exactly the mistake the gateway's status codes exist
 // to prevent.
-//
-// Auth piggybacks on the same Bearer-with-refresh dance as library.ts /
-// events.ts, copied locally for the reason noted there (client.ts's
-// apiFetch is GET-only and Subsonic-envelope-focused).
 
-import { refreshTokens } from "../auth/oauth";
-import { clearTokens, readTokens } from "../auth/tokens";
-
-class AuthError extends Error {}
+import { apiFetch } from "./http";
 
 /** No lyrics source could be reached (gateway 503). Distinct from an
  *  answered "this track has none" — retrying later may succeed. */
@@ -31,38 +24,6 @@ export class LyricsUnavailableError extends Error {}
 /** The gateway has lyrics turned off entirely (404). Terminal: retrying
  *  will not help until an admin changes the config. */
 export class LyricsDisabledError extends Error {}
-
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
-  const tokens = readTokens();
-  if (!tokens) throw new AuthError("not signed in");
-  const doFetch = (token: string) =>
-    fetch(path, {
-      ...init,
-      headers: { ...(init?.headers ?? {}), Authorization: `Bearer ${token}` },
-    });
-
-  let res = await doFetch(tokens.accessToken);
-  if (res.status === 401) {
-    if (!tokens.refreshToken) {
-      clearTokens();
-      throw new AuthError("guest session expired");
-    }
-    try {
-      await refreshTokens(tokens.refreshToken);
-    } catch {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-    const refreshed = readTokens();
-    if (!refreshed) throw new AuthError("session expired");
-    res = await doFetch(refreshed.accessToken);
-    if (res.status === 401) {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-  }
-  return res;
-}
 
 /** Where the gateway found this answer. `"none"` is a cached, confirmed
  *  absence — not an error. */
@@ -122,5 +83,3 @@ export async function refreshLyrics(trackId: string): Promise<LyricsDoc> {
   if (!res.ok) mapStatus(res);
   return (await res.json()) as LyricsDoc;
 }
-
-export { AuthError };

@@ -7,49 +7,10 @@
 // the shared catalog. The function names + return shapes are unchanged
 // from the old Subsonic-backed versions, so consumers (Sidebar, the
 // Playlist page, TrackRowMenu) only swapped their import path.
-//
-// Auth piggybacks on the same Bearer-with-refresh dance as events.ts /
-// library.ts. Copied locally for the same reason noted there (client.ts's
-// apiFetch is GET-only and Subsonic-envelope-focused).
 
-import { refreshTokens } from "../auth/oauth";
-import { clearTokens, readTokens } from "../auth/tokens";
+import { apiFetch } from "./http";
 import { getSong } from "./client";
 import type { PlaylistSummary, PlaylistWithTracks, Track } from "./types";
-
-class AuthError extends Error {}
-
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
-  const tokens = readTokens();
-  if (!tokens) throw new AuthError("not signed in");
-  const doFetch = (token: string) =>
-    fetch(path, {
-      ...init,
-      headers: { ...(init?.headers ?? {}), Authorization: `Bearer ${token}` },
-    });
-
-  let res = await doFetch(tokens.accessToken);
-  if (res.status === 401) {
-    if (!tokens.refreshToken) {
-      clearTokens();
-      throw new AuthError("guest session expired");
-    }
-    try {
-      await refreshTokens(tokens.refreshToken);
-    } catch {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-    const refreshed = readTokens();
-    if (!refreshed) throw new AuthError("session expired");
-    res = await doFetch(refreshed.accessToken);
-    if (res.status === 401) {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-  }
-  return res;
-}
 
 // The gateway's snake_case wire row. `owned` is relative to the caller so
 // the UI can show edit controls only on the caller's own playlists.
@@ -195,5 +156,3 @@ export async function deletePlaylist(playlistId: string): Promise<void> {
   });
   if (!res.ok) throw new Error(`deletePlaylist HTTP ${res.status}`);
 }
-
-export { AuthError };

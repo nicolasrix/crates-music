@@ -4,48 +4,8 @@
 // POST them. The recommender folds some of them into per-track preference
 // affinity server-side — today only `skip` (with `played_ms`), which tilts
 // recommendation relevance away from tracks the user abandons early.
-//
-// Auth piggybacks on the same Bearer-with-refresh dance as the rest of the
-// API client. Copied locally rather than shared because client.ts's
-// apiFetch is GET-only and Subsonic-envelope-focused; a future extraction
-// is mechanical (see the same note in diagnostics.ts / recommend.ts).
 
-import { refreshTokens } from "../auth/oauth";
-import { clearTokens, readTokens } from "../auth/tokens";
-
-class AuthError extends Error {}
-
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
-  const tokens = readTokens();
-  if (!tokens) throw new AuthError("not signed in");
-  const doFetch = (token: string) =>
-    fetch(path, {
-      ...init,
-      headers: { ...(init?.headers ?? {}), Authorization: `Bearer ${token}` },
-    });
-
-  let res = await doFetch(tokens.accessToken);
-  if (res.status === 401) {
-    if (!tokens.refreshToken) {
-      clearTokens();
-      throw new AuthError("guest session expired");
-    }
-    try {
-      await refreshTokens(tokens.refreshToken);
-    } catch {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-    const refreshed = readTokens();
-    if (!refreshed) throw new AuthError("session expired");
-    res = await doFetch(refreshed.accessToken);
-    if (res.status === 401) {
-      clearTokens();
-      throw new AuthError("session expired");
-    }
-  }
-  return res;
-}
+import { apiFetch } from "./http";
 
 /** Snake_case to match the gateway's `EventType` serde wire format. */
 export type RecommendEventType =
@@ -90,5 +50,3 @@ export async function sendEvents(events: RecommendEvent[]): Promise<number> {
   });
   return res.status;
 }
-
-export { AuthError };
