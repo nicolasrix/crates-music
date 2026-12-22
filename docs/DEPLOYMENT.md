@@ -94,7 +94,7 @@ Everything is read from env vars at container start and templated into
 | `CLAMP3_CHECKPOINT` | — | (CLaMP 3 only) Path inside the embedder container to the unified saas CLaMP 3 checkpoint (`.pth`). |
 | `MERT_FOLDER` | — | (CLaMP 3 only) Local copy of the `m-a-p/MERT-v1-95M` frontend (or a hub id when the embedder can reach the HF hub). |
 | `CRATES_CONFIG_DIR` | — | (CLaMP 3 compose overlays only) Host directory the containers bind-mount component data from; the embedder reads the saas checkpoint from its `models/` subdirectory. Required by `docker-compose.clamp3.yml` / `.clamp3-rocm.yml`. |
-| `RECOMMEND_LEASH_TAU` | unset → `0.28` | Anchor-leash cosine threshold for travelling autoplay stations. Server fallback; web Settings sends per-request overrides. |
+| `RECOMMEND_LEASH_TAU` | unset → `0.40` | Anchor-leash cosine threshold for travelling autoplay stations. Server fallback; web Settings sends per-request overrides. |
 | `RECOMMEND_LEASH_LAMBDA` | unset → `16` | Anchor-leash demotion strength `λ·(τ − sim)²`. `0` disables the leash. |
 | `RECOMMEND_LOG_PROVENANCE` | unset → `true` | Persist every served recommendation slate + scores to `gateway-state.recommend.sqlite` (append-only training data). `false` stops capture. |
 

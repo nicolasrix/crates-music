@@ -255,7 +255,7 @@ fn default_min_upcoming() -> usize {
     5
 }
 fn default_leash_tau() -> f32 {
-    0.28
+    0.40
 }
 fn default_leash_lambda() -> f32 {
     16.0

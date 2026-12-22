@@ -2239,6 +2239,24 @@ mod refit_whitening {
     }
 
     #[tokio::test]
+    async fn applies_configured_strength() {
+        // A fresh fit defaults to full removal; the refit must re-apply
+        // `[recommend] whitening_strength` or it silently reverts it.
+        let mut cfg = test_config();
+        cfg.recommend.whitening_strength = 0.3;
+        let state = build_state(cfg).await;
+        seed_done(&state, DIM).await;
+
+        let resp = build_router(state)
+            .oneshot(auth_post("/v1/recommend/refit_whitening", &json!({})))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let strength = read_json(resp).await["strength"].as_f64().unwrap();
+        assert!((strength - 0.3).abs() < 1e-6, "strength {strength}");
+    }
+
+    #[tokio::test]
     async fn conflict_when_no_embeddings() {
         let state = build_state(test_config()).await;
         let app = build_router(state);

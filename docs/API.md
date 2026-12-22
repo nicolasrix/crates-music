@@ -587,13 +587,16 @@ Response (200):
   "k": 7,
   "dim": 768,
   "fitted_at_ms": 1780174710400,
-  "has_text_mean": true
+  "has_text_mean": true,
+  "strength": 0.5
 }
 ```
 
 - `has_text_mean` is `false` when the embedder was unreachable during
   the refit — text stations then fall back to centering by the audio
   mean.
+- `strength` is the `[recommend] whitening_strength` applied to the new
+  fit (fraction of each principal direction removed).
 - 409 Conflict if there are no embeddings to fit on.
 - 500 if listing / fitting / persisting fails.
 

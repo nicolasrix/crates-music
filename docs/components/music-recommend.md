@@ -212,7 +212,7 @@ metadata via `MetadataStore::get_many`) and calls it.
 Before the top-N truncation on the `/next` path, ANN results are nudged by
 two durable, per-entity signals so a loved track sitting just outside the
 raw top-N can be pulled in (`rescore_ann_by_preference` + `affinity_bonuses`
-in `recommend.rs`):
+in `recommend/`):
 
 - **Decayed affinity** (`preference` module, gated by
   `[recommend].preference_enabled`, default on). Each track carries a
@@ -263,7 +263,7 @@ before the final top-N walk (`leash::LeashParams::apply`). This keeps a
 *travelling* autoplay station tethered near the user's actual picks while it
 explores — candidates that drift past `τ` cosine of the nearest anchor are
 pulled back. `τ` / `λ` come from `[recommend].leash_tau` / `leash_lambda`
-(defaults `0.28` / `16`), with per-request overrides from the web Settings
+(defaults `0.40` / `16`), with per-request overrides from the web Settings
 page; `λ ≤ 0` disables it (legacy behaviour). A low-weight **recency
 frontier** seed steers direction without being added to the anchor set, so
 it biases travel without widening the leash.
@@ -548,7 +548,7 @@ let liked    = store.liked_ids(RatedKind::Artist).await?;         // Vec<String>
 let all      = store.all().await?;        // Vec<(RatedKind, String, Rating)>, newest-first
 ```
 
-How the recommend handlers consume it (per-request, in `recommend.rs`):
+How the recommend handlers consume it (per-request, in `recommend/`):
 
 - **Dislike → exclusion.** `disliked_exclusions` unions disliked track ids
   with the tracks of disliked albums/artists (expanded via
@@ -577,7 +577,7 @@ let aff = store.affinity_many(&track_ids, now_ms).await?;  // HashMap<TrackId, f
 ```
 
 `preference_bonus(affinity, weight)` (pure fn) maps the decayed value to the
-`β · affinity` relevance nudge applied in `recommend.rs`.
+`β · affinity` relevance nudge applied in `recommend/`.
 
 ### `RecommendationLogStore`
 

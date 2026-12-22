@@ -33,10 +33,13 @@
 use music_core::TrackId;
 
 /// Default leash radius `tau` (cosine). Derived from the offline stay-close
-/// parameter sweep on the live 768-dim whitened CLaMP 3 corpus: at `tau≈0.28`
-/// a travelling station holds end-similarity to the anchor ~0.4 while still
-/// reaching 60+ distinct tracks (the single-anchor ceiling was ~20).
-pub const DEFAULT_LEASH_TAU: f32 = 0.28;
+/// parameter sweep on the live 768-dim whitened CLaMP 3 corpus, which picked
+/// `0.28` under full whitening (`whitening_strength = 1.0`): a travelling
+/// station stays near its anchor while still reaching 60+ distinct tracks
+/// (the single-anchor ceiling was ~20). At the default strength `0.5`
+/// cosines run higher, and `0.40` keeps the same share of the library
+/// (~1.6%) inside the radius; `0.28` there would admit 2.6× as much.
+pub const DEFAULT_LEASH_TAU: f32 = 0.40;
 
 /// Default leash strength `lambda`. Same sweep — strong enough to keep the
 /// frontier from wandering into unrelated genres without freezing travel.
@@ -47,7 +50,7 @@ pub const DEFAULT_LEASH_LAMBDA: f32 = 16.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LeashParams {
     /// Cosine radius. A candidate whose nearest-anchor similarity is `>= tau`
-    /// pays nothing. Typical stay-close value ~0.28 in 768-dim whitened space.
+    /// pays nothing. Typical stay-close value ~0.40 in 768-dim half-whitened space.
     pub tau: f32,
     /// Penalty scale. Higher = tighter leash. Typical ~16.
     pub lambda: f32,
