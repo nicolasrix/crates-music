@@ -401,7 +401,7 @@ url = "https://gateway.local:8443"
 [tui.autoplay]              # tethered-drift autoplay (all optional; web defaults)
 # enabled = false          # start with autoplay on
 # min_upcoming = 5         # refill when fewer than this sit after the cursor
-# leash_tau = 0.28         # boundary leash radius τ / strength λ
+# leash_tau = 0.40         # boundary leash radius τ / strength λ
 # leash_lambda = 16.0
 # frontier_weight = 0.15   # travel frontier base weight / decay / window
 # frontier_decay = 0.55

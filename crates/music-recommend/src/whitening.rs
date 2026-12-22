@@ -70,6 +70,14 @@ pub struct Whitening {
     /// comparable in the whitened space. `None` falls back to the audio
     /// mean (text queries then collapse — the pre-fix behaviour).
     text_mean: Option<Vec<f32>>,
+    /// Fraction of each principal direction to remove, in `[0, 1]`.
+    /// `1.0` is classic ABTT (project the directions fully out); `0.0`
+    /// only centers. Not a fitted parameter and never persisted — it is
+    /// operator config applied on load (`[recommend] whitening_strength`).
+    /// On a music catalog the top directions are largely genre/energy
+    /// ("vibe") axes rather than shared noise, so full removal lets
+    /// e.g. heavy rock and jazz drift into each other's neighbourhoods.
+    strength: f32,
     dim: usize,
 }
 
@@ -99,6 +107,23 @@ impl Whitening {
     /// `transform_text` falls back to the audio mean.
     pub fn has_text_mean(&self) -> bool {
         self.text_mean.is_some()
+    }
+
+    /// Fraction of each principal direction `transform` removes.
+    pub fn strength(&self) -> f32 {
+        self.strength
+    }
+
+    /// Set how much of each principal direction to remove, returning the
+    /// updated transform. Rejects values outside `[0, 1]` (and NaN).
+    pub fn with_strength(mut self, strength: f32) -> Result<Self> {
+        if !(0.0..=1.0).contains(&strength) {
+            return Err(Error::Whitening(format!(
+                "strength must be in [0, 1], got {strength}"
+            )));
+        }
+        self.strength = strength;
+        Ok(self)
     }
 
     /// Reconstruct from stored parts (e.g. loaded from SQLite). Validates
@@ -133,6 +158,7 @@ impl Whitening {
             mean,
             components,
             text_mean,
+            strength: 1.0,
             dim,
         })
     }
@@ -213,6 +239,7 @@ impl Whitening {
             mean: mean.iter().map(|&x| x as f32).collect(),
             components,
             text_mean: None,
+            strength: 1.0,
             dim,
         })
     }
@@ -235,8 +262,8 @@ impl Whitening {
         self.transform_with_center(raw, center)
     }
 
-    /// Subtract `center`, project out the principal directions, and
-    /// L2-renormalize. A vector that collapses to ~0 (it lay entirely in
+    /// Subtract `center`, project out `strength` of each principal
+    /// direction, and L2-renormalize. A vector that collapses to ~0 (it lay entirely in
     /// the removed subspace) is returned un-normalized rather than divided
     /// by zero.
     fn transform_with_center(&self, raw: &[f32], center: &[f32]) -> Result<Vec<f32>> {
@@ -252,10 +279,11 @@ impl Whitening {
             .zip(center.iter())
             .map(|(&x, &m)| x as f64 - m as f64)
             .collect();
+        let strength = self.strength as f64;
         for comp in &self.components {
             let dot: f64 = c.iter().zip(comp.iter()).map(|(&a, &b)| a * b as f64).sum();
             for (ci, &b) in c.iter_mut().zip(comp.iter()) {
-                *ci -= dot * b as f64;
+                *ci -= strength * dot * b as f64;
             }
         }
         let norm = c.iter().map(|&x| x * x).sum::<f64>().sqrt();
@@ -416,6 +444,80 @@ mod tests {
         // The de-coned, renormalized vectors are dominated by the noise
         // axes now; the axis-0 residual is small.
         assert!(max_proj < 0.2, "axis-0 residual too large: {max_proj}");
+    }
+
+    /// Planted corpus with one dominant direction (axis 0) for the
+    /// strength tests.
+    fn planted_corpus() -> Vec<Vec<f32>> {
+        (0..200)
+            .map(|i| {
+                let mut v = vec![0.0_f32; 4];
+                v[0] = 5.0 + (i as f32 - 99.5) * 0.5;
+                v[1] = 1.0 + 0.1 * ((i % 7) as f32 - 3.0);
+                v[2] = 0.1 * ((i % 5) as f32 - 2.0);
+                v[3] = -0.5;
+                v
+            })
+            .collect()
+    }
+
+    #[test]
+    fn default_strength_is_full_removal() {
+        let w = Whitening::fit(&planted_corpus(), 1).unwrap();
+        assert!((w.strength() - 1.0).abs() < f32::EPSILON);
+        let full = w.clone().with_strength(1.0).unwrap();
+        let v = &planted_corpus()[17];
+        assert_eq!(w.transform(v).unwrap(), full.transform(v).unwrap());
+    }
+
+    #[test]
+    fn zero_strength_only_centers() {
+        let w = Whitening::fit(&planted_corpus(), 1)
+            .unwrap()
+            .with_strength(0.0)
+            .unwrap();
+        let v = &planted_corpus()[3];
+        let centered: Vec<f32> = v.iter().zip(w.mean()).map(|(&x, &m)| x - m).collect();
+        let n = norm(&centered);
+        let expected: Vec<f32> = centered.iter().map(|&x| x / n).collect();
+        let got = w.transform(v).unwrap();
+        for (g, e) in got.iter().zip(expected.iter()) {
+            assert!((g - e).abs() < 1e-5, "{got:?} != {expected:?}");
+        }
+    }
+
+    #[test]
+    fn half_strength_halves_the_removed_component() {
+        // Before renormalization, strength α leaves (1-α) of the
+        // projection onto each removed direction and the orthogonal rest
+        // untouched — so the ratio proj/rest halves at α = 0.5.
+        let corpus = planted_corpus();
+        let base = Whitening::fit(&corpus, 1).unwrap();
+        let half = base.clone().with_strength(0.5).unwrap();
+        let none = base.clone().with_strength(0.0).unwrap();
+        let comp = base.components()[0].clone();
+        let ratio = |t: &[f32]| {
+            let p = dot(t, &comp);
+            let rest = (norm(t).powi(2) - p * p).max(0.0).sqrt();
+            p.abs() / rest
+        };
+        let v = &corpus[190];
+        let r_none = ratio(&none.transform(v).unwrap());
+        let r_half = ratio(&half.transform(v).unwrap());
+        assert!(r_none > 1.0, "planted direction should dominate raw: {r_none}");
+        assert!(
+            (r_half / r_none - 0.5).abs() < 1e-3,
+            "expected half the ratio: none={r_none} half={r_half}"
+        );
+        assert!((norm(&half.transform(v).unwrap()) - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn with_strength_rejects_out_of_range() {
+        let w = Whitening::fit(&planted_corpus(), 1).unwrap();
+        for bad in [-0.1_f32, 1.01, f32::NAN, f32::INFINITY] {
+            assert!(w.clone().with_strength(bad).is_err(), "accepted {bad}");
+        }
     }
 
     #[test]

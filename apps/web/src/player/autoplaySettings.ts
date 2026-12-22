@@ -42,8 +42,9 @@ export interface AutoplaySettings {
 export const DEFAULT_AUTOPLAY_SETTINGS: AutoplaySettings = {
   // Derived from the offline stay-close sweep on the live 768-dim whitened
   // CLaMP 3 corpus (see CLAUDE.md). These keep a station travelling to 60+
-  // distinct tracks while holding ~0.4 end-similarity to the anchor.
-  leashTau: 0.28,
+  // distinct tracks without losing the anchor. leashTau is the sweep's 0.28
+  // rescaled for whitening_strength 0.5 (see DEFAULT_LEASH_TAU in leash.rs).
+  leashTau: 0.4,
   leashLambda: 16,
   frontierWeight: 0.15,
   frontierDecay: 0.55,
@@ -52,6 +53,11 @@ export const DEFAULT_AUTOPLAY_SETTINGS: AutoplaySettings = {
 };
 
 const STORAGE_KEY = "crates-music.autoplay.settings";
+
+/** Bumped when a default changes meaning. Version 2: softer whitening
+ *  rescaled cosines, so the old default radius became too loose. */
+const STORAGE_VERSION = 2;
+const V1_DEFAULT_LEASH_TAU = 0.28;
 
 /** Bounds for each knob, used for clamping + the Settings sliders. */
 export const SETTINGS_BOUNDS = {
@@ -86,11 +92,26 @@ export function normalizeSettings(raw: unknown): AutoplaySettings {
   };
 }
 
+/** Read a stored blob. Saving any slider used to store every field, so an
+ *  unversioned radius equal to the old default was never a choice: let it
+ *  follow the new default. A radius the user did change is kept. */
+export function parseStoredSettings(raw: string): AutoplaySettings {
+  const obj = (JSON.parse(raw) ?? {}) as Record<string, unknown>;
+  const isStaleDefault =
+    obj.version === undefined && obj.leashTau === V1_DEFAULT_LEASH_TAU;
+  return normalizeSettings(isStaleDefault ? { ...obj, leashTau: undefined } : obj);
+}
+
+/** Serialize settings with the version `parseStoredSettings` checks. */
+export function serializeSettings(settings: AutoplaySettings): string {
+  return JSON.stringify({ ...normalizeSettings(settings), version: STORAGE_VERSION });
+}
+
 export function loadAutoplaySettings(): AutoplaySettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_AUTOPLAY_SETTINGS };
-    return normalizeSettings(JSON.parse(raw));
+    return parseStoredSettings(raw);
   } catch {
     return { ...DEFAULT_AUTOPLAY_SETTINGS };
   }
@@ -98,7 +119,7 @@ export function loadAutoplaySettings(): AutoplaySettings {
 
 export function saveAutoplaySettings(settings: AutoplaySettings): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeSettings(settings)));
+    localStorage.setItem(STORAGE_KEY, serializeSettings(settings));
   } catch {
     /* localStorage may be unavailable (private mode); ignore */
   }

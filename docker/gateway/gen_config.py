@@ -42,7 +42,7 @@ Optional env (with defaults):
                                          liked-album boost)
     RECOMMEND_LIKE_BONUS_ARTIST         (float >= 0; gateway default 0.03 —
                                          liked-artist boost)
-    RECOMMEND_LEASH_TAU                 (float >= 0; gateway default 0.28 —
+    RECOMMEND_LEASH_TAU                 (float >= 0; gateway default 0.40 —
                                          anchor-leash radius for travelling
                                          stations)
     RECOMMEND_LEASH_LAMBDA              (float >= 0; gateway default 16 —
@@ -227,7 +227,7 @@ def build_config(env: Mapping[str, str]) -> str:
     # Anchor-leash defaults for travelling autoplay stations. The web client
     # sends per-request overrides from its Settings page; these only set the
     # server fallback for clients that don't (CLI, old web builds). Unset →
-    # gateway defaults (tau 0.28 / lambda 16). lambda 0 disables the leash.
+    # gateway defaults (tau 0.40 / lambda 16). lambda 0 disables the leash.
     leash_tau = _parse_float(env, "RECOMMEND_LEASH_TAU", non_negative=True)
     leash_lambda = _parse_float(env, "RECOMMEND_LEASH_LAMBDA", non_negative=True)
     # Recommendation provenance logging (gateway default TRUE). Pure

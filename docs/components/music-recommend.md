@@ -263,7 +263,7 @@ before the final top-N walk (`leash::LeashParams::apply`). This keeps a
 *travelling* autoplay station tethered near the user's actual picks while it
 explores — candidates that drift past `τ` cosine of the nearest anchor are
 pulled back. `τ` / `λ` come from `[recommend].leash_tau` / `leash_lambda`
-(defaults `0.28` / `16`), with per-request overrides from the web Settings
+(defaults `0.40` / `16`), with per-request overrides from the web Settings
 page; `λ ≤ 0` disables it (legacy behaviour). A low-weight **recency
 frontier** seed steers direction without being added to the anchor set, so
 it biases travel without widening the leash.

@@ -184,6 +184,7 @@ async fn main() -> Result<()> {
         &config.oauth.state_db,
         config.recommend.embedding_dim,
         config.recommend.whitening_enabled,
+        config.recommend.whitening_strength,
         &embedder,
     )
     .await?;
@@ -347,6 +348,7 @@ async fn boot_recommender(
     state_db: &Path,
     embedding_dim: usize,
     whitening_enabled: bool,
+    whitening_strength: f32,
     embedder: &EmbedderHandle,
 ) -> Result<RecommenderState> {
     let recommend_db_path = state_db.with_extension("recommend.sqlite");
@@ -386,6 +388,10 @@ async fn boot_recommender(
                 load_or_fit_whitening(&embedding_store, embedding_dim, model_version, embedder)
                     .await?
             {
+                let w = w
+                    .with_strength(whitening_strength)
+                    .context("applying [recommend] whitening_strength")?;
+                tracing::info!(strength = w.strength(), "recommend: whitening strength");
                 ann.set_whitening(Some(Arc::new(w)))
                     .context("installing whitening transform")?;
                 whitening_installed = true;

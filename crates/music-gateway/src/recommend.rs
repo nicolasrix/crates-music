@@ -406,6 +406,9 @@ pub struct RefitWhiteningResponse {
     /// Whether the cross-modal text mean was fitted (requires the embedder
     /// to be reachable). False → text stations fall back to the audio mean.
     pub has_text_mean: bool,
+    /// Fraction of each principal direction removed — the
+    /// `[recommend] whitening_strength` applied to the new fit.
+    pub strength: f32,
 }
 
 #[tracing::instrument(name = "recommend.refit_whitening", skip_all)]
@@ -441,12 +444,14 @@ pub async fn refit_whitening(
     let vectors: Vec<Vec<f32>> = corpus.into_iter().map(|e| e.vector).collect();
     let dim = vectors[0].len();
     let k = default_k(dim);
-    let mut whitening = Whitening::fit(&vectors, k).map_err(|_| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "fitting whitening failed",
-        )
-    })?;
+    let mut whitening = Whitening::fit(&vectors, k)
+        .and_then(|w| w.with_strength(state.whitening_strength()))
+        .map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "fitting whitening failed",
+            )
+        })?;
 
     // Cross-modal text mean (best-effort): center text station queries by
     // the text-modality mean so they don't collapse against audio. Needs
@@ -481,6 +486,7 @@ pub async fn refit_whitening(
         dim,
         fitted_at_ms,
         has_text_mean: whitening.has_text_mean(),
+        strength: whitening.strength(),
     };
 
     // Install the new transform, then rebuild the ANN so every stored
