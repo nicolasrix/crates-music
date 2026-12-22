@@ -22,7 +22,7 @@ crates/music-gateway/
 │   ├── state.rs                 # AppState (Arc-backed, cloned per-request)
 │   ├── auth.rs                  # require_bearer middleware
 │   ├── proxy.rs                 # /rest/* → Navidrome; L2 + cover-art proxy
-│   ├── recommend.rs             # /v1/recommend/{next, from-any, from-seeds, station, enqueue}
+│   ├── recommend/               # /v1/recommend/*: one file per endpoint, plus slate, preference, filter_stats
 │   ├── recommend_feedback.rs    # POST /v1/recommend/feedback (thumbs up/down)
 │   ├── library_rating.rs        # PUT/GET /v1/library/rating(s) — durable like/dislike
 │   ├── scrobble.rs              # /rest/scrobble interceptor → play_history + event log
@@ -245,7 +245,7 @@ forwarded request.
 ## Recommend / events / sync handlers
 
 See per-component docs:
-- [music-recommend](./music-recommend.md) — `recommend.rs`,
+- [music-recommend](./music-recommend.md) — `recommend/`,
   `recommend_feedback.rs`. Endpoint surface in [API.md](../API.md#recommender).
 - [music-sync](./music-sync.md) — endpoints in `sync/handlers.rs` and
   `sync/ws.rs`.
