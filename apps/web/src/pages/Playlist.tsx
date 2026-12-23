@@ -22,6 +22,7 @@ import { recordsOf } from "../shelf/playlistRecords";
 import { RecordRow } from "../shelf/RecordRow";
 import { recordStyle } from "../shelf/recordStyle";
 import { useLibrary } from "../shelf/useLibrary";
+import { usePageInk } from "../shelf/usePageInk";
 import { usePlayMode } from "../player/PlayModeContext";
 import { usePlayback } from "../sync/usePlayback";
 import { useToast } from "../toast/ToastContext";
@@ -41,6 +42,7 @@ export function Playlist({ id }: { id: string }) {
   );
   // A playlist has no artwork of its own; it takes its first record's inks.
   const ink = useCoverInk(records[0]?.coverArt, records[0]?.name ?? "");
+  usePageInk(q.data ? ink : null);
   const { playSingle, playList } = usePlayback();
   const { mode } = usePlayMode();
   const queryClient = useQueryClient();

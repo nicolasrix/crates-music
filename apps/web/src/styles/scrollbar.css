@@ -1,0 +1,36 @@
+/* Scrollbars are a plain bar in the ink of whatever they stand on. Only where
+   there is a mouse: phones draw their own over the page. */
+
+@property --page { syntax: "<color>"; inherits: true; initial-value: #18181c; }
+.shell > main {
+  --page: var(--wall);
+  --on-page: var(--fg-strong);
+  /* Songs load after the page is drawn; it must not get narrower then. */
+  scrollbar-gutter: stable;
+}
+.shell > main:has(> .record) { transition: --page 0.45s; }
+.shell > main:has(> .record.is-empty) { --page: #1b2a6b; --on-page: #fff; }
+
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  /* The see-through border keeps the bar slim but easy to catch. */
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    background: color-mix(in srgb, currentColor 45%, transparent) padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, currentColor 70%, transparent); }
+  ::-webkit-scrollbar-thumb:active { background-color: currentColor; }
+
+  .shell > main::-webkit-scrollbar { background: var(--page); }
+  .shell > main::-webkit-scrollbar-thumb { background-color: color-mix(in oklab, var(--on-page) 45%, var(--page)); }
+  .shell > main::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklab, var(--on-page) 70%, var(--page)); }
+  .shell > main::-webkit-scrollbar-thumb:active { background-color: var(--on-page); }
+}
+
+/* Firefox has only these. In Chrome they would switch the ones above off. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 45%, transparent) transparent; }
+  .shell > main { scrollbar-color: color-mix(in oklab, var(--on-page) 45%, var(--page)) var(--page); }
+}
+@media (prefers-reduced-motion: reduce) { .shell > main:has(> .record) { transition: none; } }

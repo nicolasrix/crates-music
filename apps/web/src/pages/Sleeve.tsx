@@ -30,6 +30,7 @@ import { RecordRow } from "../shelf/RecordRow";
 import { recordStyle } from "../shelf/recordStyle";
 import { TrackList } from "../shelf/TrackList";
 import { LIBRARY_KEY } from "../shelf/useLibrary";
+import { usePageInk } from "../shelf/usePageInk";
 import { upcomingAlbums, type UpcomingAlbum } from "../shelf/upcomingAlbums";
 import { useSimilarArtists, useSimilarRecords } from "../shelf/useSimilar";
 import { useSync } from "../sync/SyncContext";
@@ -142,6 +143,7 @@ function Record({ id, playing, upcoming, follows = false }: RecordProps) {
   const tracks = q.data?.tracks ?? NO_TRACKS;
   const { title, edition } = splitEdition(album.name);
   const ink = useCoverInk(album.coverArt, album.name);
+  usePageInk(ink);
 
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

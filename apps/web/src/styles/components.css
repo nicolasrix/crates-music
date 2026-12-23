@@ -1572,7 +1572,6 @@ button.cover-thumb {
   gap: 2px;
   max-height: calc(min(42vh, 380px) + 240px);
   overflow-y: auto;
-  scrollbar-width: thin;
   padding: 2px;
 }
 .crate-rail-item {
