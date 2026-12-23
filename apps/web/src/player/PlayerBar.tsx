@@ -26,6 +26,8 @@ import { beginTrackDrag, usePointerFine } from "../dnd/trackDrag";
 import { Cover } from "../components/Cover";
 import { EntityRating } from "../components/EntityRating";
 import { TrackRowMenu } from "../components/TrackRowMenu";
+import { coverMark } from "../motion/coverMark";
+import { Reel } from "../motion/Reel";
 import { Link, useRoute } from "../router";
 import { fmtDuration } from "../utils/format";
 import { useSync } from "../sync/SyncContext";
@@ -47,7 +49,7 @@ const MODE_LABEL: Record<PlayMode, string> = {
   smart_shuffle: "shuffle + recommendations",
 };
 
-export function PlayerBar() {
+export function PlayerBar({ leaving = false }: { leaving?: boolean }) {
   const {
     nowPlaying,
     isPlaying,
@@ -97,7 +99,8 @@ export function PlayerBar() {
   } as CSSProperties;
 
   return (
-    <div className={`player ${art.className}`} style={style}>
+    <div className={`player ${art.className} ${leaving ? "is-leaving" : ""}`}
+      inert={leaving} style={style}>
       <div
         className={`np${pointerFine ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
         draggable={pointerFine}
@@ -111,15 +114,26 @@ export function PlayerBar() {
         }
         onDragEnd={pointerFine ? () => setDragging(false) : undefined}
       >
-        <div className="cover">
-          <Cover
-            coverArt={nowPlaying.coverArt}
-            seed={nowPlaying.album ?? nowPlaying.title}
-            size={100}
-            alt=""
-          />
+        <div
+          className="cover"
+          {...(nowPlaying.albumId
+            ? coverMark("albums", {
+                id: nowPlaying.albumId,
+                name: nowPlaying.album ?? "",
+                coverArt: nowPlaying.coverArt,
+              })
+            : {})}
+        >
+          <Reel id={nowPlaying.albumId ?? nowPlaying.id} className="np-cover">
+            <Cover
+              coverArt={nowPlaying.coverArt}
+              seed={nowPlaying.album ?? nowPlaying.title}
+              size={100}
+              alt=""
+            />
+          </Reel>
         </div>
-        <div className="meta">
+        <Reel id={nowPlaying.id} className="meta">
           <div className="title">{nowPlaying.title}</div>
           <div className="sub">
             {nowPlaying.artistId && nowPlaying.artist ? (
@@ -140,7 +154,7 @@ export function PlayerBar() {
               (nowPlaying.album ?? "—")
             )}
           </div>
-        </div>
+        </Reel>
         {/* Same shape as the queue rows — the now-playing track is by
             definition already in the queue, so "play next" / "add to
             queue" are hidden. What remains: add to playlist, go to

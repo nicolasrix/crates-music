@@ -89,7 +89,7 @@ export function Search() {
           {ranked && <span className="count tabular">{totalHits} found</span>}
         </div>
         <p className="lead">
-          results for <span className="font-mono">“{query}”</span>.
+          results for “{query}”.
         </p>
 
         {q.isLoading && <p className="text-fg-muted text-sm">searching…</p>}

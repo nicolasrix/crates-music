@@ -18,6 +18,7 @@ import { ChevronDown, ChevronUp, ChevronsUp, Play, Trash2, X } from "lucide-reac
 import { Cover } from "../components/Cover";
 import { Layout } from "../components/Layout";
 import { TrackRowMenu } from "../components/TrackRowMenu";
+import { coverMark } from "../motion/coverMark";
 import { Link } from "../router";
 import { useSync } from "../sync/SyncContext";
 import { fmtDuration } from "../utils/format";
@@ -143,7 +144,16 @@ function NowPlayingCard({ track }: { track: Track }) {
   return (
     <div className="now-playing-card">
       <div className="now-playing-body">
-        <div className="now-playing-cover">
+        <div
+          className="now-playing-cover"
+          {...(track.albumId
+            ? coverMark("albums", {
+                id: track.albumId,
+                name: track.album ?? "",
+                coverArt: track.coverArt,
+              })
+            : {})}
+        >
           <Cover
             coverArt={track.coverArt}
             seed={track.album ?? track.title}
@@ -161,7 +171,7 @@ function NowPlayingCard({ track }: { track: Track }) {
             ) : (
               <span>{track.artist ?? "—"}</span>
             )}
-            {track.album && <span aria-hidden>·</span>}
+            {track.album && <span aria-hidden> · </span>}
             {track.album &&
               (track.albumId ? (
                 <Link to={`/albums/${track.albumId}`} className="sub-link">
@@ -170,7 +180,7 @@ function NowPlayingCard({ track }: { track: Track }) {
               ) : (
                 <span>{track.album}</span>
               ))}
-            {track.duration !== undefined && <span aria-hidden>·</span>}
+            {track.duration !== undefined && <span aria-hidden> · </span>}
             {track.duration !== undefined && (
               <span>{fmtDuration(track.duration)}</span>
             )}

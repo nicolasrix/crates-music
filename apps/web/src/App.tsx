@@ -1,9 +1,11 @@
-import { ComponentType, useEffect, type CSSProperties } from "react";
+import { ComponentType, useEffect, useState, type CSSProperties } from "react";
 
 import { useAuth } from "./auth/AuthContext";
 import { AudioCacheProvider } from "./cache/AudioCacheContext";
 import { readableOn } from "./color/inks";
 import { useCoverInk } from "./color/inkStore";
+import { MOVE_MS } from "./motion/timing";
+import { isTravelling } from "./motion/travel";
 import { Artist } from "./pages/Artist";
 import { Callback } from "./pages/Callback";
 import { Crates } from "./pages/Crates";
@@ -104,9 +106,27 @@ function Shell({ path }: { path: string }) {
       }
     >
       <Routed path={path} />
-      {!sleeveHasPlayer(path, nowPlaying?.albumId) && <PlayerBar />}
+      <Bar shown={!sleeveHasPlayer(path, nowPlaying?.albumId)} />
     </div>
   );
+}
+
+/** Leaves downwards when the record on the page starts to play. Page changes
+ *  move the bar themselves. */
+function Bar({ shown }: { shown: boolean }) {
+  const [state, setState] = useState({ shown, leaving: false });
+  if (state.shown !== shown) {
+    setState({ shown, leaving: !shown && !isTravelling() });
+  }
+  useEffect(() => {
+    if (!state.leaving) return;
+    const timer = setTimeout(
+      () => setState((s) => ({ ...s, leaving: false })),
+      MOVE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [state.leaving]);
+  return shown || state.leaving ? <PlayerBar leaving={!shown} /> : null;
 }
 
 function Routed({ path }: { path: string }) {

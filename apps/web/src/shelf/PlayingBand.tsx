@@ -5,6 +5,7 @@ import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 
 import type { Track } from "../api/types";
 import { TrackRowMenu } from "../components/TrackRowMenu";
+import { Reel } from "../motion/Reel";
 import { usePlayer } from "../player/PlayerContext";
 import { useScrub } from "../player/useScrub";
 import { fmtDuration } from "../utils/format";
@@ -17,7 +18,9 @@ export function PlayingBand({ track }: { track: Track }) {
       <div className="band-seek" {...slider}>
         <div className="band-fill" style={{ width: `${pct}%` }} />
       </div>
-      <span className="band-title">{track.title}</span>
+      <Reel id={track.id} className="band-title">
+        {track.title}
+      </Reel>
       <span className="band-time">
         {fmtDuration(seconds)} / {fmtDuration(duration || track.duration)}
       </span>

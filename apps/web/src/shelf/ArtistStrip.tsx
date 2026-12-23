@@ -1,6 +1,7 @@
 import type { Artist } from "../api/types";
 import { ArtistRowMenu } from "../components/ArtistRowMenu";
 import { Cover } from "../components/Cover";
+import { coverMark } from "../motion/coverMark";
 import { artistPath } from "../recordPages";
 import { Link } from "../router";
 
@@ -23,8 +24,12 @@ export function ArtistStrip({
       {artists.map((a) => (
         <div key={a.id} className="artist-tile">
           <Link to={artistPath(a.id)}>
-            <Cover coverArt={a.coverArt} seed={a.name} size={300} alt="" />
-            <b>{a.name}</b>
+            <div className="artist-photo" {...coverMark("artists", a)}>
+              <Cover coverArt={a.coverArt} seed={a.name} size={300} alt="" />
+            </div>
+            <b>
+              <span>{a.name}</span>
+            </b>
           </Link>
           <ArtistRowMenu artist={a} />
         </div>
