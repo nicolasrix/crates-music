@@ -63,6 +63,7 @@ called out in **Mobile specifics** below the matrix.
 | Transport: play / pause / seek | ✅ | ⚠️ no transport UI |
 | Skip forward / back | ✅ | ❌ |
 | Volume control | ✅ | ❌ |
+| Repeat (queue / one song) | ✅ | ❌ |
 | Lock-screen / Media Session controls | ✅ (phone) | 🚫 |
 | Background playback | ⚠️ Android: yes; iOS: limited | 🚫 |
 
@@ -102,7 +103,7 @@ called out in **Mobile specifics** below the matrix.
 
 | Capability | Web / PWA | CLI |
 |---|:--:|:--:|
-| Text-prompt station (`/v1/recommend/station?text=`) | ✅ | ✅ `station` |
+| Text-prompt station (`/v1/recommend/station?text=`) | ❌ removed | ✅ `station` |
 | Station from album / artist (seed) | ✅ | ❌ |
 | "Recommend next" / autoplay refill (`/v1/recommend/next`) | ✅ | ✅ `recommend next` |
 | Similar albums / artists | ✅ | ❌ |

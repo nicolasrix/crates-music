@@ -7,6 +7,12 @@
 
 import type { PlaySource, QueueItem } from "./types";
 
+const RECOMMENDED: ReadonlySet<string> = new Set(["autoplay", "smart_shuffle"]);
+
+/** Whether the recommender put this item in the queue, not the listener. */
+export const isRecommended = (item: QueueItem | undefined): boolean =>
+  item?.source !== undefined && RECOMMENDED.has(item.source.kind);
+
 /** Fresh queue items for `trackIds`. Each takes its source from
  *  `sourceFor`, else from the same track in `live`, else none. */
 export function sourcedItems(

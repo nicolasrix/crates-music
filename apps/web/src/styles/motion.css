@@ -72,6 +72,27 @@ html:is([data-travel="fall"], [data-travel="leave"])::view-transition-group(*) {
 html[data-travel="page"]::view-transition-old(root) { animation: print-out 0.08s linear both; }
 html[data-travel="page"]::view-transition-new(root) { animation: print-in 0.16s 0.08s ease-out both; }
 
+/* A swipe already moved the cover. Everything is placed from its final spot. */
+html[data-travel="swipe"]::view-transition-group(*) { animation: none; }
+html[data-travel="swipe"]::view-transition-group(cover),
+html[data-travel="swipe"]::view-transition-group(sheet) { overflow: visible; }
+html[data-travel="swipe"]::view-transition-old(root) { opacity: 0; }
+/* Something that is on its way out must not start its entrance again. */
+.is-ghost, .is-ghost * { animation: none !important; transition: none !important; }
+/* The player bar was pulled up: the page under it takes its place. */
+html[data-pulled]::view-transition-old(player):only-child { opacity: 1; animation: print-out 0.12s linear both; }
+
+/* Another shelf: planks are pushed along (motion/changeShelf.ts). The jump bar
+   lies under them, so where only one shelf has one, they cover or uncover it. */
+::view-transition-group(.plank) { z-index: 2; overflow: clip; }
+::view-transition-group(jump) { z-index: 1; }
+::view-transition-image-pair(.plank) { width: 100%; }
+html[data-travel="shelf"]::view-transition-old(.plank),
+html[data-travel="shelf"]::view-transition-new(.plank) { height: auto; }
+html[data-travel="shelf"]::view-transition-old(jump):only-child,
+html[data-travel="shelf"]::view-transition-new(jump):only-child { transform: none !important; }
+html[data-travel="shelf"]::view-transition-old(root) { opacity: 0; }
+
 ::view-transition-old(player):only-child { opacity: 1; animation: down var(--move) var(--ease-move) both; }
 ::view-transition-new(player):only-child { animation: up var(--move) var(--ease-move) both; }
 ::view-transition-old(drawer):only-child { animation: slide-out 0.24s var(--ease-move) both; }
@@ -80,7 +101,8 @@ html[data-travel="page"]::view-transition-new(root) { animation: print-in 0.16s 
 @keyframes slide-out { to { transform: translateX(-100%); } }
 
 /* --- A record on the shelf (motion/useRowMotion.ts) ---------------------- */
-.shelf-face { transform-origin: 0 50%; overflow: hidden; }
+.shelf-row > * { transform-origin: 0 50%; }
+.shelf-face { overflow: hidden; }
 /* What lies on a cover stays behind when it leaves, and comes back after it. */
 :is(.shelf-face, .artist-tile) :is(.shelf-play, .row-menu-trigger) { transition: opacity 0.2s; }
 :is(.shelf-face, .artist-tile)[data-landing] :is(.shelf-play, .row-menu-trigger) { opacity: 0 !important; transition: none; }
@@ -99,9 +121,12 @@ html[data-travel="page"]::view-transition-new(root) { animation: print-in 0.16s 
 .site-views a,
 .record-nav a,
 .record-by a,
+.queue-song a,
+.queue-head button,
 .playlist-shelf h2 a,
 .artist-tile b > span,
 .track-title,
+.sidebar .nav-item > span,
 .shell .rec-feedback__btn,
 :is(.record, .shell > .player) .icon-btn {
   --line: 2px;
@@ -113,20 +138,24 @@ html[data-travel="page"]::view-transition-new(root) { animation: print-in 0.16s 
   transition: background-size var(--move) var(--ease-move);
 }
 .site-views a { --line: 4px; --drop: 3px; }
+.sidebar .nav-item.is-active > span { --line: 4px; }
 .record-nav a { --line: 3px; --drop: 5px; }
 .playlist-shelf h2 a { --line: 4px; }
 .shell .rec-feedback__btn,
 :is(.record, .shell > .player) .icon-btn { --line: 3px; }
 :is(.site-views, .record-nav) [aria-current],
+.sidebar .is-active > span,
 .shell .rec-feedback__btn.is-active,
 :is(.record, .shell > .player) .icon-btn.is-on,
 .record .icon-btn[aria-pressed="true"] { background-size: 100% var(--line) !important; }
 @media (hover: hover) {
-  :is(.record-nav, .record-by, .playlist-shelf h2) a:hover,
+  :is(.record-nav, .record-by, .queue-song, .playlist-shelf h2) a:hover,
+  .queue-head button:hover,
+  .sidebar .nav-item:hover > span,
   .artist-tile a:hover b > span,
   .record-tracks button:hover .track-title { background-size: 100% var(--line) !important; }
 }
-:is(.record-nav, .record-by, .playlist-shelf h2) a:focus-visible { background-size: 100% var(--line) !important; }
+:is(.record-nav, .record-by, .queue-song, .playlist-shelf h2) a:focus-visible { background-size: 100% var(--line) !important; }
 @starting-style { .record-nav [aria-current] { background-size: 0 var(--line) !important; } }
 
 /* The playing song in the list: rows stay where they are, the ink moves. */
@@ -156,6 +185,6 @@ html[data-travel="page"]::view-transition-new(root) { animation: print-in 0.16s 
   .reel-in, .reel-out, .is-late, .player.is-leaving { animation: none; }
   .reel-out, .player.is-leaving { display: none; }
   .record-tracks li::before, .band-room, .track-title, .artist-tile b > span,
-  :is(.site-views, .record-nav, .record-by, .playlist-shelf h2) a,
+  :is(.site-views, .record-nav, .record-by, .queue-song, .playlist-shelf h2) a, .queue-head button,
   .shell .rec-feedback__btn, :is(.record, .shell > .player) .icon-btn { transition: none; }
 }

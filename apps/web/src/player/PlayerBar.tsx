@@ -9,6 +9,7 @@ import {
   Pause,
   Play,
   Repeat,
+  Repeat1,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -17,7 +18,7 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { artAttrs, useCoverPalette } from "../components/ArtworkPalette";
 import { coverArtUrl } from "../api/client";
 import { useCoverInk } from "../color/inkStore";
@@ -27,16 +28,20 @@ import { Cover } from "../components/Cover";
 import { EntityRating } from "../components/EntityRating";
 import { TrackRowMenu } from "../components/TrackRowMenu";
 import { coverMark } from "../motion/coverMark";
-import { Reel } from "../motion/Reel";
+import { SongReel } from "../motion/Reel";
 import { Link, useRoute } from "../router";
 import { fmtDuration } from "../utils/format";
+import { PHONE, useMediaQuery } from "../utils/useMediaQuery";
+import { isRecommended } from "../sync/queueSources";
 import { useSync } from "../sync/SyncContext";
 import { useAutoplay } from "./AutoplayContext";
 import { LyricsToggle } from "./LyricsPanel";
 import { nextMode, type PlayMode } from "./playMode";
 import { usePlayMode } from "./PlayModeContext";
 import { usePlayer } from "./PlayerContext";
+import { nextRepeat, setRepeat, useRepeat, type RepeatMode } from "./repeat";
 import { useRecommendationFeedback } from "./useRecommendationFeedback";
+import { usePullUp } from "./usePullUp";
 import { useScrub } from "./useScrub";
 import { VolumeControl } from "./VolumeControl";
 
@@ -78,6 +83,10 @@ export function PlayerBar({ leaving = false }: { leaving?: boolean }) {
   // Fade the card while it's the drag source (mirrors the tracklist rows).
   const [dragging, setDragging] = useState(false);
 
+  const barRef = useRef<HTMLDivElement>(null);
+  const phone = useMediaQuery(PHONE);
+  usePullUp(barRef, phone && !leaving && Boolean(nowPlaying?.albumId));
+
   // Empty state — keep the chrome bar visible so the layout doesn't shift.
   if (!nowPlaying) {
     return (
@@ -99,8 +108,12 @@ export function PlayerBar({ leaving = false }: { leaving?: boolean }) {
   } as CSSProperties;
 
   return (
-    <div className={`player ${art.className} ${leaving ? "is-leaving" : ""}`}
-      inert={leaving} style={style}>
+    <div
+      ref={barRef}
+      className={`player ${art.className} ${leaving ? "is-leaving" : ""}`}
+      inert={leaving}
+      style={style}
+    >
       <div
         className={`np${pointerFine ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
         draggable={pointerFine}
@@ -124,16 +137,16 @@ export function PlayerBar({ leaving = false }: { leaving?: boolean }) {
               })
             : {})}
         >
-          <Reel id={nowPlaying.albumId ?? nowPlaying.id} className="np-cover">
+          <SongReel id={nowPlaying.albumId ?? nowPlaying.id} className="np-cover">
             <Cover
               coverArt={nowPlaying.coverArt}
               seed={nowPlaying.album ?? nowPlaying.title}
               size={100}
               alt=""
             />
-          </Reel>
+          </SongReel>
         </div>
-        <Reel id={nowPlaying.id} className="meta">
+        <SongReel id={nowPlaying.id} className="meta">
           <div className="title">{nowPlaying.title}</div>
           <div className="sub">
             {nowPlaying.artistId && nowPlaying.artist ? (
@@ -154,7 +167,7 @@ export function PlayerBar({ leaving = false }: { leaving?: boolean }) {
               (nowPlaying.album ?? "—")
             )}
           </div>
-        </Reel>
+        </SongReel>
         {/* Same shape as the queue rows — the now-playing track is by
             definition already in the queue, so "play next" / "add to
             queue" are hidden. What remains: add to playlist, go to
@@ -165,14 +178,7 @@ export function PlayerBar({ leaving = false }: { leaving?: boolean }) {
       <div className="transport-col">
         <div className="transport">
           <ShuffleButton />
-          <button
-            className="icon-btn"
-            disabled
-            title="repeat (not yet wired)"
-            aria-label="repeat"
-          >
-            <Repeat size={18} strokeWidth={1.5} />
-          </button>
+          <RepeatButton />
           <button
             className="icon-btn"
             onClick={prev}
@@ -229,6 +235,29 @@ export function ShuffleButton() {
       {mode === "smart_shuffle" && (
         <Sparkles className="shuffle-badge" size={10} strokeWidth={2} />
       )}
+    </button>
+  );
+}
+
+const REPEAT_LABEL: Record<RepeatMode, string> = {
+  off: "off",
+  all: "whole queue",
+  one: "this song",
+};
+
+export function RepeatButton() {
+  const mode = useRepeat();
+  const Icon = mode === "one" ? Repeat1 : Repeat;
+  const pause = mode === "off" ? "" : ", autoplay waits";
+  return (
+    <button
+      className={`icon-btn ${mode === "off" ? "" : "is-on"}`}
+      onClick={() => setRepeat(nextRepeat(mode))}
+      aria-label={`repeat: ${REPEAT_LABEL[mode]}`}
+      aria-pressed={mode !== "off"}
+      title={`repeat: ${REPEAT_LABEL[mode]}${pause}. Click for ${REPEAT_LABEL[nextRepeat(mode)]}.`}
+    >
+      <Icon size={18} strokeWidth={1.5} />
     </button>
   );
 }
@@ -312,18 +341,13 @@ function Scrubber() {
 // tooltip so it remains visible without hover, since hover-only
 // affordances are easy to miss in a persistent player.
 //
-// Only shown when the current queue item was pushed by the autoplay
-// refill (AutoplayContext.isRecommendation). A user-picked track isn't
-// a recommendation, so rating it would feed misleading signal to the
-// recommender, and the song title can use the space.
+// Only shown for songs the recommender queued. Rating a song you picked
+// yourself would feed it misleading signal.
 export function RecommendationFeedback({ trackId }: { trackId: string }) {
   const { vote, pending, cast } = useRecommendationFeedback(trackId);
   const { state } = useSync();
-  const { isRecommendation } = useAutoplay();
   const idx = state.playback.now_playing_index;
-  const currentItemId =
-    idx !== null ? state.playback.queue.items[idx]?.item_id : undefined;
-  if (!isRecommendation(currentItemId)) return null;
+  if (idx === null || !isRecommended(state.playback.queue.items[idx])) return null;
 
   return (
     <div

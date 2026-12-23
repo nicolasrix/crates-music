@@ -173,8 +173,8 @@
 }
 
 /* Compat aliases — a second vocabulary (--bg, --border, --muted, …) grew in
-   the inline-styled surfaces (settings/controls.tsx, Station, Downloads,
-   GuestsPanel, UsersAdmin, diagnostics, .now-playing-card) without ever being
+   the inline-styled surfaces (settings/controls.tsx, Downloads,
+   GuestsPanel, UsersAdmin, diagnostics) without ever being
    defined, so those declarations were invalid-at-computed-value and rendered
    borderless/transparent. These aliases make the names resolve to the
    canonical tokens above. New code should use the canonical names directly;

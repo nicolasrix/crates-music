@@ -7,6 +7,7 @@ vi.mock("../../auth/oauth", () => ({ refreshTokens: vi.fn() }));
 vi.mock("../../toast/ToastContext", () => ({ useToast: () => () => {} }));
 
 import { coverSideUrl, type CoverReport, type CoverStatus, type FoundCover } from "../../api/covers";
+import { nextInReview, withChoice } from "./coverChoices";
 import { Report, summary } from "./CoversPanel";
 
 const cover = (id: string, status: CoverStatus): FoundCover => ({
@@ -34,6 +35,24 @@ const render = (r: CoverReport) =>
       <Report report={r} />
     </QueryClientProvider>,
   );
+
+describe("deciding", () => {
+  const of = (covers: FoundCover[]) => covers.map((c) => c.album_id).join("");
+
+  it("asks about the ones put off last, in that order", () => {
+    const covers = ["1", "2", "3", "4"].map((id) => cover(id, "review"));
+    expect(of(nextInReview(covers, ["3", "1"]))).toBe("2431");
+  });
+
+  it("shows a choice before it is saved", () => {
+    const before = report({ counts: { review: 2, fine: 1 }, covers: [cover("1", "review"), cover("2", "review")] });
+    const after = withChoice(before, "1", "new");
+    expect(after.covers.map((c) => c.status)).toEqual(["approved", "review"]);
+    expect(after.counts).toEqual({ review: 1, approved: 1, fine: 1 });
+    expect(withChoice(after, "1", "current").counts.rejected).toBe(1);
+    expect(withChoice(before, "9", "new")).toBe(before);
+  });
+});
 
 describe("covers panel", () => {
   it("explains itself when the lookup is off", () => {

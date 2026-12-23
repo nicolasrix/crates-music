@@ -28,6 +28,7 @@ import { evaluateScrobble, type ScrobbleState } from "./scrobble";
 import { FRESH_CLOCK, sourceAtCursor, tick, type ListenClock } from "./listenTime";
 import { evaluateSkip } from "./skip";
 import { isDislikedEntity, nextPlayableIndex } from "./autoSkip";
+import { getRepeat, indexAfter, indexAfterEnd, useRepeat } from "./repeat";
 import { externalPlayingChange } from "./elementToggle";
 import { useRatingsMaps } from "./useRatings";
 import { loadOutputEnabled, saveOutputEnabled } from "./outputDevice";
@@ -201,9 +202,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     pendingSkipRef.current = currentTrackId;
     const i = now_playing_index;
     if (i === null) return;
-    const target = nextPlayableIndex(i, advanceDirRef.current, queue.items.length, (idx) =>
-      disliked(queue.items[idx]?.track_id),
-    );
+    const playableFrom = (start: number, total: number) =>
+      nextPlayableIndex(start, advanceDirRef.current, total, (idx) =>
+        disliked(queue.items[idx]?.track_id),
+      );
+    const wraps = getRepeat() === "all" && advanceDirRef.current === 1;
+    const target = playableFrom(i, queue.items.length) ?? (wraps ? playableFrom(0, i) : null);
     if (target !== null) {
       submit({ type: "set_now_playing", index: target });
     } else {
@@ -456,6 +460,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     ]);
   }, [listenFields]);
 
+  const isPlayingRef = useRef(is_playing);
+  useEffect(() => {
+    isPlayingRef.current = is_playing;
+  }, [is_playing]);
+  const repeat = useRepeat();
+  /** Moves the queue to `index`. The element only follows a change of song, so
+   *  when the same one comes again (repeat, or twice in a row) it is started
+   *  over here. */
+  const goTo = useCallback(
+    (index: number) => {
+      const { items, nowPlayingIndex } = queueRef.current;
+      if (index !== nowPlayingIndex) submit({ type: "set_now_playing", index });
+      const audio = audioRef.current;
+      const trackId = items[index]?.track_id;
+      if (!audio || !trackId || trackId !== loadedTrackIdRef.current) return;
+      claimTrack(trackId);
+      if (!outputEnabledRef.current) return;
+      // A stream can't always be wound back, so it is asked for again.
+      if (audio.src.startsWith("blob:")) audio.currentTime = 0;
+      else audio.src = resolveSrc(trackId);
+      if (isPlayingRef.current) void audio.play().catch(() => {});
+    },
+    [submit, claimTrack, resolveSrc],
+  );
+
   // Reflect the play/pause flag. A silent remote (outputEnabled false) stays
   // paused regardless of shared intent — it never makes sound.
   useEffect(() => {
@@ -512,10 +541,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // a self-sustaining play/pause oscillation now that ops apply locally.
   // We read the latest is_playing through a ref so the listener doesn't
   // need to re-bind on every flip.
-  const isPlayingRef = useRef(is_playing);
-  useEffect(() => {
-    isPlayingRef.current = is_playing;
-  }, [is_playing]);
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -583,10 +608,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     ms.setActionHandler("play", () => submit({ type: "set_playing", is_playing: true }));
     ms.setActionHandler("pause", () => submit({ type: "set_playing", is_playing: false }));
     ms.setActionHandler("nexttrack", () => {
-      if (i !== null && i + 1 < total) {
+      const to = i === null ? null : indexAfter(i, total, getRepeat());
+      if (to !== null) {
         advanceDirRef.current = 1;
         maybeEmitSkip(leaving());
-        submit({ type: "set_now_playing", index: i + 1 });
+        goTo(to);
       }
     });
     ms.setActionHandler("previoustrack", () => {
@@ -624,7 +650,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       ms.setActionHandler("seekbackward", null);
       ms.setActionHandler("seekforward", null);
     };
-  }, [now_playing_index, queue.items, submit, maybeEmitSkip]);
+  }, [now_playing_index, queue.items, submit, maybeEmitSkip, goTo]);
 
   // Position state: the lock-screen / notification scrubber only renders
   // a progress bar if we report it. The OS extrapolates position from
@@ -673,16 +699,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (i === null) return;
       emitComplete();
       advanceDirRef.current = 1;
-      const nextIndex = i + 1;
-      if (nextIndex < queue.items.length) {
-        submit({ type: "set_now_playing", index: nextIndex });
+      const to = indexAfterEnd(i, queue.items.length, getRepeat());
+      if (to !== null) {
+        goTo(to);
       } else {
         submit({ type: "set_playing", is_playing: false });
       }
     };
     audio.addEventListener("ended", handler);
     return () => audio.removeEventListener("ended", handler);
-  }, [now_playing_index, queue.items.length, submit, emitComplete]);
+  }, [now_playing_index, queue.items.length, submit, emitComplete, goTo]);
 
   const value = useMemo<PlayerCtx>(() => {
     const i = now_playing_index;
@@ -690,17 +716,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       nowPlaying,
       isPlaying: is_playing,
       queueLength: queue.items.length,
-      hasNext: i !== null && i + 1 < queue.items.length,
+      hasNext: i !== null && indexAfter(i, queue.items.length, repeat) !== null,
       hasPrev: i !== null && i > 0,
       audio,
       outputEnabled,
       setOutputEnabled,
       togglePlay: () => submit({ type: "set_playing", is_playing: !is_playing }),
       next: () => {
-        if (i !== null && i + 1 < queue.items.length) {
+        const to = i === null ? null : indexAfter(i, queue.items.length, repeat);
+        if (to !== null) {
           advanceDirRef.current = 1;
           maybeEmitSkip(playingTrackId);
-          submit({ type: "set_now_playing", index: i + 1 });
+          goTo(to);
         }
       },
       prev: () => {
@@ -773,6 +800,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     playingTrackId,
     claimTrack,
     maybeEmitSkip,
+    goTo,
+    repeat,
     resolveSrc,
     ensureUrl,
     notePlayed,

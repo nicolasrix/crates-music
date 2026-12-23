@@ -3,12 +3,14 @@
 // the cover opens its sleeve. `?by=` picks the shelf.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { Album } from "../api/types";
 import { familySwatch } from "../color/inks";
 import { useCoverInks } from "../color/inkStore";
 import { Layout } from "../components/Layout";
 import { SiteHead } from "../components/SiteHead";
+import { changeShelf } from "../motion/changeShelf";
 import { shelfViewFrom, type ShelfView } from "../recordPages";
 import { Link, useRoute } from "../router";
 import { PackedShelf } from "../shelf/PackedShelf";
@@ -28,6 +30,7 @@ let remembered: { view: ShelfView; query: string; scroll: number } = {
 };
 
 const isColourView = (v: ShelfView) => v === "colour" || v === "singles";
+const needsInk = (v: ShelfView) => isColourView(v) || v === "genre";
 const hasDividers = (v: ShelfView) =>
   v === "year" || v === "artist" || v === "genre";
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -53,26 +56,43 @@ export function Shelf() {
 
   // While covers are still being read, colour order would reshuffle the shelf
   // on every batch. Keep the order still and let the spines colour in.
+  // Only a shelf that is sorted by ink has to know about it at all.
+  const { inkOf } = covers;
+  const inks = colouring || !needsInk(view) ? null : inkOf;
   const inkOrder = useMemo(
-    () => (colouring ? () => 0 : (a: Album) => covers.inkOf(a).order),
-    [colouring, covers.inkOf],
+    () => (a: Album) => (inks ? inks(a).order : 0),
+    [inks],
+  );
+  const whole = useMemo(
+    () => (view === "playlists" ? [] : sortShelf(albums, view, { inkOrder, seed })),
+    [albums, view, inkOrder, seed],
+  );
+  const records = useMemo(
+    () =>
+      query.trim() && view !== "playlists"
+        ? sortShelf(albums, view, { inkOrder, seed }, query)
+        : whole,
+    [whole, albums, view, inkOrder, seed, query],
   );
   const rows = useMemo(
     () =>
-      view === "playlists"
-        ? []
-        : packRows(sortShelf(albums, view, { inkOrder, seed }, query), {
-            width,
-            faceSize: height,
-            faceEvery: phone ? PHONE_FACE_EVERY : 1,
-            dividers: hasDividers(view),
-          }),
-    [albums, view, inkOrder, seed, query, width, height, phone],
+      packRows(records, {
+        width,
+        faceSize: height,
+        faceEvery: phone ? PHONE_FACE_EVERY : 1,
+        dividers: hasDividers(view),
+      }),
+    [records, view, width, height, phone],
   );
-  const sections = useMemo(
-    () => (colouring && isColourView(view) ? [] : sectionStarts(rows)),
-    [rows, colouring, view],
+  const rowOf = useMemo(
+    () => new Map(sectionStarts(rows).map((s) => [s.section, s.row])),
+    [rows],
   );
+  // The whole shelf's, so the bar stays put while the shelf is being filtered.
+  const everySection = useMemo(() => {
+    if (colouring && isColourView(view)) return [];
+    return [...new Set(whole.map((r) => r.section))].filter(Boolean);
+  }, [whole, view, colouring]);
 
   useShelfScroll(rootRef, view, rows.length > 0 || view === "playlists");
   useEffect(() => {
@@ -91,10 +111,12 @@ export function Shelf() {
       head={<SiteHead view={view} onFilter={{ value: query, set: filter }} />}
     >
       <div className="shelf" ref={rootRef}>
-        {sections.length > 1 && (
+        {everySection.length > 1 && (
           <nav className="shelf-jump" aria-label="jump to">
-            {sections.map(({ section, row }) =>
-              isColourView(view) ? (
+            {everySection.map((section) => {
+              const row = rowOf.get(section);
+              const go = () => row !== undefined && jumpTo(row);
+              return isColourView(view) ? (
                 <button
                   key={section}
                   type="button"
@@ -102,27 +124,35 @@ export function Shelf() {
                   style={{ background: familySwatch(section) }}
                   aria-label={section}
                   title={section}
-                  onClick={() => jumpTo(row)}
+                  disabled={row === undefined}
+                  onClick={go}
                 />
               ) : (
-                <button key={section} type="button" onClick={() => jumpTo(row)}>
+                <button
+                  key={section}
+                  type="button"
+                  disabled={row === undefined}
+                  onClick={go}
+                >
                   {section}
                 </button>
-              ),
-            )}
+              );
+            })}
           </nav>
         )}
 
-        {query.trim() && (
+        <div className={query.trim() ? "fold is-open" : "fold"} inert={!query.trim()}>
           <p className="shelf-note">
             <Link to={`/search?q=${encodeURIComponent(query.trim())}`}>
               search songs and artists for “{query.trim()}”
             </Link>
           </p>
-        )}
+        </div>
         {view === "random" && rows.length > 0 && (
           <p className="shelf-note">
-            <button type="button" onClick={() => setSeed(newSeed())}>
+            <button type="button" onClick={() =>
+                changeShelf(() => flushSync(() => setSeed(newSeed())))
+              }>
               shuffle again
             </button>
           </p>

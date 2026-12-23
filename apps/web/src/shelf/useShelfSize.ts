@@ -10,14 +10,18 @@ function rowHeight(width: number): number {
 }
 
 /** Width of an element, and the shelf height that suits it. */
-export function useShelfSize(ref: { current: HTMLElement | null }) {
+export function useShelfSize(
+  ref: { current: HTMLElement | null },
+  /** Share of the usual height. */
+  scale = 1,
+) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
       const width = el.clientWidth;
-      const height = rowHeight(width);
+      const height = Math.round(rowHeight(width) * scale);
       setSize((s) =>
         s.width === width && s.height === height ? s : { width, height },
       );
@@ -26,6 +30,6 @@ export function useShelfSize(ref: { current: HTMLElement | null }) {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [ref, scale]);
   return size;
 }

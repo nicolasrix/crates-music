@@ -40,7 +40,6 @@ import { playList } from "../sync/playbackHelpers";
 import type { PlaySource } from "../sync/types";
 import { useSync } from "../sync/SyncContext";
 import { useToast } from "../toast/ToastContext";
-import { useAutoplay } from "./AutoplayContext";
 import {
   loadPlayMode,
   loadStoredContext,
@@ -100,7 +99,6 @@ const Ctx = createContext<PlayModeCtx | null>(null);
 export function PlayModeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<PlayMode>(loadPlayMode);
   const { state, startSession, replaceUpcoming } = useSync();
-  const { markRecommendations } = useAutoplay();
   const toast = useToast();
 
   // The list the current session was started from. A ref, not state:
@@ -200,14 +198,11 @@ export function PlayModeProvider({ children }: { children: ReactNode }) {
       const recIds = tracks.map((t) => t.id);
       const mixed = interleave(base, recIds, RECS_EVERY);
       const recSet = new Set(recIds);
-      const itemIds = replaceUpcoming(mixed, tracks, (id) =>
+      replaceUpcoming(mixed, tracks, (id) =>
         recSet.has(id) ? SMART_SHUFFLE_SOURCE : undefined,
       );
-      // Provenance, so the player bar offers thumbs on a mixed-in track
-      // exactly as it does on an autoplay one.
-      markRecommendations(itemIds.filter((_, i) => recSet.has(mixed[i]!)));
     },
-    [markRecommendations, replaceUpcoming],
+    [replaceUpcoming],
   );
 
   const startContext = useCallback(

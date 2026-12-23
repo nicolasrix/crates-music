@@ -38,7 +38,7 @@ const LISTS: Record<string, ShelfView> = {
 
 /** New address of a retired route, or null if `path` is current. */
 export function movedTo(path: string): string | null {
-  if (path === "/shelf") return "/";
+  if (path === "/shelf" || path === "/station") return "/";
   if (path === "/albums" || path === "/artists") return shelfPath("artist");
   const list = path.match(/^\/(?:albums|artists)\/(recent|most-played|random)$/);
   if (list) return shelfPath(LISTS[list[1]!]!);

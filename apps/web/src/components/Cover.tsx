@@ -12,7 +12,7 @@
 //
 // Component intentionally renders *inner content only* (fills 100% of
 // its parent). Existing wrappers like `.tile-cover`, `.search-hero-cover`,
-// `.np .cover`, `.now-playing-cover`, `.hero .cover-lg`, `.suggestion-cover`
+// `.np .cover`, `.hero .cover-lg`, `.suggestion-cover`
 // keep their sizing + border-radius; this component just swaps the
 // img / placeholder inside them. That's why the migration is small.
 //
@@ -22,6 +22,9 @@
 
 import { useEffect, useId, useState } from "react";
 import { coverArtUrl } from "../api/client";
+import { reducedMotion } from "../motion/timing";
+
+const FADE_MS = 200;
 
 interface CoverProps {
   /** Subsonic cover-art id. Undefined / empty → placeholder. */
@@ -80,7 +83,8 @@ function letInLate(img: HTMLImageElement | null) {
   img.style.opacity = "0";
   const show = () => {
     img.style.removeProperty("opacity");
-    img.classList.add("is-late");
+    // Not a class: a row that is moved in the page would start it again.
+    if (!reducedMotion()) img.animate({ opacity: [0, 1] }, FADE_MS);
   };
   img.addEventListener("load", show, { once: true });
   img.addEventListener("error", show, { once: true });

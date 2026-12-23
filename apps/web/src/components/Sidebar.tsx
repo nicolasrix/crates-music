@@ -5,7 +5,7 @@
 //
 // Sub-items match the URL exactly; their parent stays active for any sub-page.
 
-import { Boxes, Disc, Download, Heart, Library, ListMusic, ListOrdered, LogOut, Radio, Search, Plus, SlidersHorizontal } from "lucide-react";
+import { Boxes, Disc, Download, Heart, Library, ListMusic, ListOrdered, LogOut, Search, Plus, SlidersHorizontal } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { addTrackToPlaylist, listPlaylists } from "../api/playlists";
@@ -63,11 +63,6 @@ const BROWSE: NavItem[] = [
     to: "/liked",
     label: "liked",
     icon: <Heart size={18} strokeWidth={1.5} />,
-  },
-  {
-    to: "/station",
-    label: "station",
-    icon: <Radio size={18} strokeWidth={1.5} />,
   },
   {
     to: "/crates",

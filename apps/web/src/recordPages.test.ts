@@ -28,6 +28,7 @@ describe("record routes", () => {
 
   it.each([
     ["/shelf", "/"],
+    ["/station", "/"],
     ["/albums", "/?by=artist"],
     ["/artists", "/?by=artist"],
     ["/albums/recent", "/?by=added"],

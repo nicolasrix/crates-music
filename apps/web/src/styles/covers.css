@@ -1,13 +1,15 @@
 /* Settings → covers: comparing a found cover with the current one. */
-.cover-pairs,
 .cover-group ul { list-style: none; margin: 0; padding: 0; display: grid; }
-.cover-pairs { gap: var(--space-6); grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
+/* Both pictures and the buttons fit on one screen. */
+.cover-review { max-width: clamp(420px, calc((100dvh - 540px) * 2), 920px); }
 .cover-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 .cover-pair figure { margin: 0; min-width: 0; }
 .cover-pair img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--surface-2); }
 .cover-pair figcaption { padding-top: 6px; font-size: var(--text-sm); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
 .cover-names { margin: 8px 0 0; overflow-wrap: anywhere; }
-.cover-pairs small { color: var(--fg-muted); overflow-wrap: anywhere; }
+/* Two lines each, so the buttons stay under the thumb from pair to pair. */
+.cover-review .cover-names { height: 3em; line-height: 1.5; overflow: hidden; }
+.cover-review small { display: block; color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cover-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .cover-actions button,
 .cover-group button {
@@ -20,7 +22,7 @@
   font-size: var(--text-sm);
   cursor: pointer;
 }
-.cover-actions button:first-child { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.cover-actions button:nth-child(2) { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .cover-actions button:disabled,
 .cover-group button:disabled { opacity: 0.5; cursor: default; }
 .cover-group { margin-top: var(--space-6); }

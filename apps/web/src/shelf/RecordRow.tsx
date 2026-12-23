@@ -15,14 +15,16 @@ export function RecordRow({
   albums,
   label,
   onPlay,
+  scale,
 }: {
   albums: readonly Album[];
   label: string;
   /** Defaults to playing the album from the top. */
   onPlay?: (albumId: string) => void;
+  scale?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { height } = useShelfSize(ref);
+  const { height } = useShelfSize(ref, scale);
   const { inkOf } = useCoverInks(albums);
   const row = useMemo(() => singleRow(albums.map(toRecord)), [albums]);
   const [picked, setPicked] = useState<string | null>(lastOpenedAlbum);

@@ -5,10 +5,8 @@
 //   - `cast(next)`: optimistically apply `next`, POST to gateway,
 //     reconcile against the server-returned totals.
 //
-// Per-session memory lives in sessionStorage, keyed by track_id. That
-// gives the user persistent visual confirmation of "yes, you already
-// voted on this" if the track plays a second time in the same session,
-// without polluting localStorage with what's effectively ephemeral.
+// Votes are remembered per listening session (votes.ts), so the thumb is still
+// lit after a reload or when the track plays a second time.
 //
 // Errors are swallowed (best-effort signal capture). The next user
 // gesture will re-emit; we don't want a transient 500 to lock the
@@ -18,26 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { submitFeedback, type FeedbackVote } from "../api/recommend";
 import { getSessionId } from "../rum/session";
 import { useSync } from "../sync/SyncContext";
-
-const KEY_PREFIX = "crates-music.feedback.";
-
-function loadCached(trackId: string): FeedbackVote {
-  try {
-    const v = sessionStorage.getItem(KEY_PREFIX + trackId);
-    return v === "up" || v === "down" ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-function persistCached(trackId: string, vote: FeedbackVote) {
-  try {
-    if (vote === null) sessionStorage.removeItem(KEY_PREFIX + trackId);
-    else sessionStorage.setItem(KEY_PREFIX + trackId, vote);
-  } catch {
-    /* private mode — fine, we just lose visual memo across re-mounts */
-  }
-}
+import { loadVote, saveVote } from "./votes";
 
 export interface FeedbackHookState {
   vote: FeedbackVote;
@@ -56,16 +35,14 @@ export function useRecommendationFeedback(
   const [vote, setVote] = useState<FeedbackVote>(null);
   const [pending, setPending] = useState(false);
 
-  // Hydrate from sessionStorage when the track changes. Without this
-  // the widget would always render as "no vote yet" even when the user
-  // had voted earlier in the same page-load.
+  // The recommend-session id lets the gateway scope the downvote-exclusion to
+  // the current listening context. The RUM session id is the fallback when no
+  // session is active; the vote is still recorded for diagnostics.
+  const sessionId = state.playback.session_anchor?.session_id ?? getSessionId();
+
   useEffect(() => {
-    if (!trackId) {
-      setVote(null);
-      return;
-    }
-    setVote(loadCached(trackId));
-  }, [trackId]);
+    setVote(trackId ? loadVote(sessionId, trackId) : null);
+  }, [sessionId, trackId]);
 
   const cast = useCallback(
     (next: "up" | "down") => {
@@ -74,14 +51,8 @@ export function useRecommendationFeedback(
       const target: FeedbackVote = vote === next ? null : next;
       // Optimistic update — the widget should feel instant.
       setVote(target);
-      persistCached(trackId, target);
+      saveVote(sessionId, trackId, target);
       setPending(true);
-      // Prefer the recommend-session id so the gateway can scope the
-      // downvote-exclusion to the user's current listening context.
-      // Fall back to the RUM session id when no session is active —
-      // the vote is still durably recorded for diagnostics either way.
-      const sessionId =
-        state.playback.session_anchor?.session_id ?? getSessionId();
       void submitFeedback({
         trackId,
         vote: target,
@@ -91,11 +62,11 @@ export function useRecommendationFeedback(
           // Roll back the optimistic update on failure so the UI
           // matches what the server actually persisted.
           setVote(vote);
-          persistCached(trackId, vote);
+          saveVote(sessionId, trackId, vote);
         })
         .finally(() => setPending(false));
     },
-    [trackId, vote, pending, state.playback.session_anchor?.session_id],
+    [trackId, vote, pending, sessionId],
   );
 
   return { vote, pending, cast };

@@ -208,7 +208,7 @@ body {
 }
 
 /* Cover component (img or generated SVG placeholder). One rule covers
-   every wrapper — .tile-cover, .search-hero-cover, .now-playing-cover,
+   every wrapper — .tile-cover, .search-hero-cover,
    .hero .cover-lg, .np .cover, .suggestion-cover. */
 .cover-img {
   width: 100%;
@@ -509,22 +509,6 @@ button.cover-thumb {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Queue row's per-item action cluster (move-up / move-down / remove). */
-.queue-row-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  opacity: 0;
-  transition: opacity var(--dur-1) var(--ease-out-soft);
-}
-.tracks tbody tr:hover .queue-row-actions,
-.tracks tbody tr.is-playing .queue-row-actions { opacity: 1; }
-.queue-row-actions .row-menu-trigger { opacity: 1; }
-.queue-row-actions .row-menu-trigger:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
 /* Player-bar queue button — pill-style with the count badge. */
 .icon-btn.queue-btn {
   position: relative;
@@ -546,67 +530,6 @@ button.cover-thumb {
   color: var(--fg);
 }
 
-/* "Now playing" hero card on the queue page. The blurred cover sits in
-   its own absolutely-positioned layer so we can dim/blur it without
-   affecting the foreground text. */
-.now-playing-card {
-  position: relative;
-  overflow: hidden;
-  margin-bottom: var(--space-6);
-  isolation: isolate;
-}
-.now-playing-body {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-5);
-}
-.now-playing-cover {
-  flex: 0 0 auto;
-  width: 96px;
-  height: 96px;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  background: var(--surface-2);
-}
-.now-playing-meta {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-/* Same reasoning as `.np .row-menu-trigger`: the now-playing card is
-   persistent chrome, not a hover surface, so the default fade-on-hover
-   leaves the affordance invisible. The trigger sits adjacent to the
-   meta block (one body-gap of separation) rather than being pushed to
-   the card's right edge — closer to the song it acts on. */
-.now-playing-body > .row-menu-trigger {
-  opacity: 1;
-  flex-shrink: 0;
-}
-.now-playing-title {
-  font-size: var(--text-xl);
-  font-weight: 600;
-  color: var(--fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.now-playing-sub {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  flex-wrap: wrap;
-}
-.now-playing-sub .sub-link:hover {
-  color: var(--fg);
-  text-decoration: underline;
-}
 .tracks tbody tr:hover .col-num .num-text { display: none; }
 .tracks tbody tr:hover .col-num .num-play { display: inline-flex; }
 .col-num .num-play { display: none; align-items: center; color: var(--fg); }
@@ -996,33 +919,6 @@ button.cover-thumb {
 .btn-primary:disabled,
 .btn-secondary:disabled { opacity: 0.5; cursor: default; }
 
-/* Station prompt: one row on desktop; on phones the prompt takes its own
-   line above the count and the play button. */
-.station-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-.station-form input {
-  min-height: 34px;
-  padding: 6px 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2);
-  color: var(--fg);
-  font-size: var(--text-base);
-}
-.station-form input[type="text"] { flex: 1 1 260px; min-width: 0; }
-.station-form input[type="number"] { width: 72px; }
-.station-form label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-}
-
 /* Pill for diagnostics ratings, badges. */
 .pill {
   display: inline-flex;
@@ -1372,7 +1268,6 @@ button.cover-thumb {
   /* Queue rows gate remove-✕ / reorder behind tr:hover; a child's
      opacity can't beat the parent's 0, so the cluster itself must be
      un-hidden here — it's the only reorder/remove path on phones. */
-  .queue-row-actions { opacity: 1; }
 }
 
 @media (pointer: coarse) {
@@ -1403,9 +1298,8 @@ button.cover-thumb {
 }
 
 @media (max-width: 1023px) {
-  /* Mute stays when the slider goes. Repeat isn't wired up yet. */
-  .player .volume-bar,
-  .transport .icon-btn[aria-label="repeat"] { display: none; }
+  /* Mute stays when the slider goes. */
+  .player .volume-bar { display: none; }
 }
 
 /* --- Tablet (≤900px). ---------------------------------------------- */
@@ -1518,21 +1412,13 @@ button.cover-thumb {
      area to a 44px square (icon stays visually centered). Zero the
      cell's vertical padding so the taller button matches the 44px
      cover-driven row floor instead of stacking on top of it and
-     making rows grow. Scoped to the direct child so the queue's dense
-     .queue-row-actions cluster (remove + ⋯ in one cell) is untouched. */
+     making rows grow. */
   .tracks .col-menu > .row-menu-trigger { width: 44px; height: 44px; }
-  .tracks .col-menu:not(:has(.queue-row-actions)) {
+  .tracks .col-menu {
     width: 48px;
     padding: 0 var(--space-2) 0 0;
   }
 
-  /* Queue rows: the four-button action cluster (move-up / move-down /
-     remove / ⋯-menu) is wider than any phone-sized cell. Drop the
-     reorder chevrons — phone reordering wants a drag affordance, not
-     28px chevron taps — and widen the menu cell for the remaining two. */
-  .queue-row-actions [aria-label="move up"],
-  .queue-row-actions [aria-label="move down"] { display: none; }
-  .tracks:has(.queue-row-actions) .col-menu { width: 64px; }
 }
 
 /* ── Settings shell ──────────────────────────────────────────────────
