@@ -38,6 +38,9 @@ html[data-in-queue] .record-next { background: none; }
 /* The cover: the same picture twice, the sharper one on top. */
 ::view-transition-old(cover),
 ::view-transition-new(cover) { height: 100%; object-fit: cover; }
+/* Leaving, that is the old one: the new one is a small picture drawn large,
+   and may not even be drawn yet. */
+html[data-travel="close"]::view-transition-old(cover) { z-index: 1; }
 ::view-transition-old(player),
 ::view-transition-old(head) { opacity: 0; }
 
