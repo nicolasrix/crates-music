@@ -4,9 +4,14 @@
    an artist and a playlist are printed solid in their own cover's inks by
    re-pointing the theme tokens, not by overriding each control. */
 
+@property --wall { syntax: "<color>"; inherits: true; initial-value: #18181c; }
 .shell {
+  /* The colour itself fades, so everything made from it stays in step. Fading
+     the backgrounds left unpainted patches in Chrome. */
+  transition: --wall 0.5s;
   --wall: color-mix(in oklab, var(--ground, #33333c) 34%, #07070a);
   --surface-0: var(--wall);
+  background: var(--wall);
 }
 :root[data-theme="light"] .shell { --wall: color-mix(in oklab, var(--ground, #d8d2c4) 20%, #f7f4ec); }
 @media (prefers-color-scheme: light) {
@@ -24,9 +29,13 @@
   --surface-2: color-mix(in oklab, var(--fg-strong) 11%, var(--wall));
   --surface-3: color-mix(in oklab, var(--fg-strong) 20%, var(--wall));
   --border-subtle: color-mix(in oklab, var(--fg-strong) 24%, var(--wall));
+  /* These two were resolved on :root, where the wall has no colour yet. */
+  --bg-elevated: var(--surface-2);
+  --border: var(--border-subtle);
+  --focus: var(--fg-strong);
+  --danger: color-mix(in oklab, #ff5a4d 62%, var(--fg-strong));
   container: page / size;
   background: var(--wall);
-  transition: background 0.5s;
 }
 
 /* Navigation is a drawer at every width. */
@@ -96,11 +105,17 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 }
 /* With one ink, "on" has to be a shape instead of a colour. */
 .record .icon-btn.is-on,
-.shell > .player .icon-btn.is-on { box-shadow: inset 0 -3px var(--on-ink); border-radius: 0; }
-.record .rec-feedback,
-.shell > .player .rec-feedback { background: none; }
+.shell > .player .icon-btn.is-on { border-radius: 0; }
+/* Ratings are two plain buttons, like everything beside them. */
+.shell .rec-feedback { gap: 0; padding: 0; background: none; border: 0; border-radius: 0; }
+.shell .rec-feedback__label { padding-right: 4px; font: 600 17px/1 var(--font-display); letter-spacing: 0; text-transform: none; color: inherit; }
+.shell .rec-feedback__btn { width: 32px; height: 36px; border-radius: 0; }
+.shell .rec-feedback__btn svg { width: 18px; height: 18px; }
+.shell .rec-feedback__btn.is-active { background: none; }
+.shell .scrub .time { min-width: 38px; font: 600 17px/1 var(--font-display); }
+.shell .queue-btn .queue-count { font: 600 17px/1 var(--font-display); }
 .record .row-menu-trigger { opacity: 1; color: inherit; }
-.shell > .player { border-top: 0; transition: background 0.5s; }
+.shell > .player { border-top: 0; backdrop-filter: none; transition: background 0.5s; }
 .shell > .player:not(.has-art, [style]) { --ink: #17171b; --on-ink: #fff; }
 .shell .np .title {
   font: 900 30px/0.95 var(--font-display);
@@ -134,7 +149,7 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 }
 .site-views a { padding: 7px 0 9px; line-height: 28px; opacity: 0.72; }
 .site-views a:hover { opacity: 1; }
-.site-views [aria-current] { opacity: 1; text-decoration: underline 4px; text-underline-offset: 7px; }
+.site-views [aria-current] { opacity: 1; }
 .site-offline { display: inline-flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 700; }
 .site-head input {
   width: 200px;
@@ -178,7 +193,18 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 .now-playing-card { background: var(--ground); color: var(--on-ground); }
 .now-playing-card :is(.now-playing-title, .now-playing-sub, .row-menu-trigger) { color: inherit; }
 .now-playing-title { font: 900 58px/0.9 var(--font-display); overflow-wrap: anywhere; }
-.now-playing-sub { font: 500 25px/1.1 var(--font-display); }
+.now-playing-sub { display: block; font: 500 25px/1.1 var(--font-display); }
+.now-playing-cover { box-shadow: none; }
+
+/* A prompt is a headline you type. */
+.station-form { margin-top: 26px; gap: 16px 20px; }
+.station-form label { font: 600 25px/1 var(--font-display); color: inherit; }
+.shell .station-form input { min-height: 0; padding: 4px 0; font-family: var(--font-display); color: var(--fg-strong); background: none; border: 0; border-bottom: 3px solid currentColor; outline: 0; }
+.shell .station-form input[type="text"] { font-size: clamp(40px, 7cqw, 76px); font-weight: 900; line-height: 1; }
+.station-form input::placeholder { color: inherit; opacity: 0.45; }
+.station-form input:focus-visible { border-bottom-width: 6px; margin-bottom: -3px; }
+.shell .station-form input[type="number"] { width: 58px; font-size: 25px; font-weight: 800; }
+.station-form .btn-primary { min-height: 52px; padding: 0 26px; font: 800 28px/1 var(--font-display); }
 
 /* Shelves and strips run edge to edge, whatever they sit in. */
 .section > :is(.record-row, .artist-strip, .shelf) { margin-inline: -20px; }
@@ -215,6 +241,8 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
   position: relative;
   box-sizing: content-box;
   overflow: hidden;
+  /* Its height is set, so rows off screen cost nothing until they are near. */
+  content-visibility: auto;
   border-bottom: 9px solid #0008;
   scroll-margin-top: calc(44px + env(safe-area-inset-top, 0px));
 }
@@ -229,9 +257,12 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
   overflow: hidden;
   text-decoration: none;
   box-shadow: inset -1px 0 #0005, inset 1px 0 #fff3;
-  transition: transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.shelf-spine:hover { filter: brightness(1.18) saturate(1.1); }
+.shelf-spine { transition: filter 0.15s; }
+/* Mouse only: a phone keeps the last touched spine "hovered". */
+@media (hover: hover) {
+  .shelf-spine:hover { filter: brightness(1.18) saturate(1.1); }
+}
 .shelf-spine-text {
   display: flex;
   align-items: center;
@@ -268,12 +299,13 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
   background: #fff;
   color: #111;
 }
-.shelf-face { position: absolute; top: 0; height: 100%; z-index: 1; animation: shelf-face 0.38s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.shelf-face { position: absolute; left: 0; top: 0; height: 100%; z-index: 1; }
 .shelf-face > a { display: block; height: 100%; }
 .shelf-face img,
 .record-cover img,
 .record-next img { display: block; width: 100%; height: 100%; object-fit: cover; }
-@keyframes shelf-face { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+/* Faces are in the upper half of a photo. */
+[data-cover^="artists/"] img { object-position: 50% 25%; }
 .shelf-row .shelf-play {
   border: 0;
   cursor: pointer;
@@ -313,7 +345,6 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 .playlist-shelf header { display: flex; align-items: center; gap: 12px; padding: 18px 20px 8px; }
 .playlist-shelf h2 { min-width: 0; }
 .playlist-shelf h2 a { display: block; padding: 6px 0; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
-.playlist-shelf h2 a:hover { text-decoration: underline 4px; text-underline-offset: 6px; }
 .playlist-shelf header span { flex: none; font-size: 25px; font-weight: 500; }
 .shelf .playlist-play { flex: none; display: grid; place-items: center; width: 48px; height: 48px; background: var(--fg-strong); color: var(--wall); }
 .playlist-play:disabled { opacity: 0.4; cursor: default; }
@@ -323,13 +354,15 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 .artist-tile { position: relative; flex: none; width: 190px; }
 .is-wall .artist-tile { width: auto; }
 .artist-tile a { display: block; color: inherit; text-decoration: none; }
-.artist-tile img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.artist-photo { aspect-ratio: 1; }
 .artist-tile b { display: block; padding: 6px 10px 14px; font: 800 25px/1 var(--font-display); }
-.artist-tile a:hover b { text-decoration: underline 2px; text-underline-offset: 3px; }
 
 /* --- Sleeve --------------------------------------------------------- */
 .record {
-  --strip: 150px;
+  /* The cover fills the height above the row of what comes next. Where the
+     window is too narrow for that, the row grows to meet the cover. */
+  --cover-max: 60cqw;
+  --strip: max(150px, calc(100cqh - var(--cover-max)));
   display: flex;
   flex-direction: column;
   min-height: 100%;
@@ -339,14 +372,15 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 .record:not(:has(.record-next)) { --strip: 0px; }
 .record.is-empty { --ink: #1b2a6b; --on-ink: #fff; padding: 22px 34px; }
 .record a { color: inherit; text-decoration: none; }
-.record a:hover { text-decoration: underline 2px; text-underline-offset: 3px; }
 .record button { font: inherit; }
 .record-top {
-  flex: 1;
+  flex: 1 0 auto;
+  /* The row of what comes next always ends flush with the window. */
+  min-height: calc(100cqh - var(--strip));
   display: grid;
-  grid-template-columns: minmax(0, min(50cqw, calc(100cqh - var(--strip)))) minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(var(--cover-max), calc(100cqh - var(--strip)))) minmax(0, 1fr);
 }
-.record-cover { position: sticky; top: 0; align-self: start; aspect-ratio: 1; }
+.record-cover { position: sticky; top: 0; align-self: start; height: calc(100cqh - var(--strip)); }
 .record-side {
   container-type: inline-size;
   display: flex;
@@ -356,7 +390,6 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 }
 .record-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; font-size: 16px; font-weight: 650; }
 .record-nav a { padding: 11px 0; }
-.record-nav [aria-current] { text-decoration: underline 3px; text-underline-offset: 6px; }
 .record h1 {
   margin: auto 0 12px -0.04em;
   padding-top: 34px;
@@ -375,7 +408,6 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 .record-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px -8px; }
 .record-tools .right-cluster { display: contents; }
 .record-tools .rec-feedback__label { display: none; }
-.record-tools .rec-feedback { padding-left: 4px; }
 .record-play {
   display: inline-flex;
   align-items: center;
@@ -398,6 +430,7 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 @container (max-width: 560px) { .record-tracks { columns: 1; } }
 @container (max-width: 420px) {
   .record-nav { flex-wrap: nowrap; justify-content: space-between; gap: 0 6px; font-size: 14.5px; }
+  .band-time { display: none; }
 }
 .record-tracks li { display: flex; align-items: flex-start; break-inside: avoid; }
 .record-tracks li > button:first-child {
@@ -417,10 +450,6 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
   border: 0;
   cursor: pointer;
 }
-.record-tracks li > button:first-child:hover { text-decoration: underline 2px; text-underline-offset: 3px; }
-.record-tracks li[aria-current] { font-stretch: 112%; }
-.record-tracks li[aria-current] > button:first-child { font-weight: 850; }
-.record-tracks .is-band { display: block; column-span: all; }
 
 .band {
   position: relative;
@@ -441,7 +470,7 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 }
 .band-seek { position: absolute; inset: 0; z-index: -1; cursor: pointer; touch-action: pan-y; }
 .band-fill { height: 100%; background: color-mix(in oklab, var(--band) 82%, var(--on-band)); }
-.band-title { pointer-events: none; overflow-wrap: anywhere; }
+.band-title { pointer-events: none; overflow-wrap: anywhere; line-height: 1.2; }
 .band-time { pointer-events: none; font-size: 16px; font-stretch: 100%; font-weight: 650; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .band-controls { display: flex; align-items: center; }
 .band-controls > button { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -468,7 +497,6 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 }
 .record-bio.is-open { -webkit-line-clamp: none; }
 .record-side.is-wide h1 { padding-top: 60px; }
-.record .icon-btn[aria-pressed="true"] { box-shadow: inset 0 -3px var(--on-ink); }
 .record .section { padding-inline: 34px; }
 .record-tracks small { display: block; font-size: 14px; font-weight: 500; }
 
@@ -476,6 +504,14 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 .record-next { position: sticky; bottom: 0; z-index: 1; display: flex; height: var(--strip); overflow-x: auto; scrollbar-width: none; background: var(--ink); }
 .record-next button { flex: none; width: var(--strip); height: var(--strip); padding: 0; background: none; border: 0; cursor: pointer; }
 .record-next button:hover { opacity: 0.82; }
+
+/* An upright window: the cover on top, everything else below. */
+@container page (max-aspect-ratio: 6 / 5) {
+  .record { --strip: 150px; }
+  .record-top { display: flex; flex-direction: column; }
+  .record-cover { position: static; align-self: stretch; height: min(100cqw, 60cqh); }
+  .record-side { flex: 1 0 auto; }
+}
 
 @media (max-width: 768px) {
   .site-head { flex-wrap: wrap; gap: 0 18px; padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 6px; }
@@ -495,8 +531,9 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
   .shell .np .title { font-size: 24px; }
 
   .record { --strip: 112px; }
-  .record-top { display: block; }
-  .record-cover { position: static; aspect-ratio: auto; height: min(100cqw, 46cqh); }
+  .record-top { display: block; min-height: 0; }
+  /* Whole on an upright phone; only a short, wide window crops it. */
+  .record-cover { position: static; height: min(100cqw, 72cqh); }
   .record-side { padding: 8px 16px 22px; }
   .record h1 { padding-top: 22px; font-size: min(84px, clamp(36px, calc(100cqw / (var(--title-word, 8) * 0.76)), var(--title-max, 128px))); }
   /* Hardware buttons own volume on phones, as in the player bar. */
@@ -508,9 +545,9 @@ body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
   body:has(.shell):has(.record-dock) .lyrics-panel { bottom: calc(64px + var(--safe-b)); }
   .record-dock { position: sticky; bottom: 0; z-index: 2; }
   .record-dock .band { margin: 0; padding: 8px 6px calc(8px + var(--safe-b)) 16px; gap: 0 8px; font-size: 20px; }
-  .record-dock .band-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .record-dock .band-title > div { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .record-dock .band-time { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .shell > main, .shell > .sidebar, .shelf-spine, .shelf-face, .record, .shell > .player { transition: none !important; animation: none !important; }
+  .shell, .shell > .sidebar, .record, .shell > .player { transition: none !important; animation: none !important; }
 }

@@ -255,19 +255,20 @@ function fold(s: string): string {
   return s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
-/** Where the cover of the record at `index` goes. A row with room for it
- *  slides the later spines along; any other row lays the cover over them. */
+/** How far the spines move to make room for the cover of the record at
+ *  `index`: those up to and including it by `before`, the rest by `after`. A row
+ *  without spare room pushes spines off its end, and off its start when the
+ *  cover would not fit on the page otherwise. */
 export function facePlacement(
   row: ShelfRow,
   index: number,
   { width, faceSize }: { width: number; faceSize: number },
-): { left: number; shift: number } {
+): { before: number; after: number } {
   const cell = row.cells[index];
-  if (!cell) return { left: 0, shift: 0 };
-  const right = cell.x + cell.width;
-  if (row.hasFace) return { left: right, shift: faceSize };
-  if (right + faceSize <= width) return { left: right, shift: 0 };
-  return { left: Math.max(0, cell.x - faceSize), shift: 0 };
+  if (!cell) return { before: 0, after: 0 };
+  const over = Math.max(0, cell.x + cell.width + faceSize - width);
+  const before = over === 0 ? 0 : -over;
+  return { before, after: before + faceSize };
 }
 
 /** The record a row faces out until someone picks another: the playing one if

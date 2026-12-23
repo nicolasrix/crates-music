@@ -68,9 +68,22 @@ export function Cover({
       src={url}
       alt={alt}
       loading={loading}
+      ref={letInLate}
       onError={() => setErrored(true)}
     />
   );
+}
+
+/** A picture that is not there yet fades in when it comes. */
+function letInLate(img: HTMLImageElement | null) {
+  if (!img || img.complete) return;
+  img.style.opacity = "0";
+  const show = () => {
+    img.style.removeProperty("opacity");
+    img.classList.add("is-late");
+  };
+  img.addEventListener("load", show, { once: true });
+  img.addEventListener("error", show, { once: true });
 }
 
 function Placeholder({ seed, alt }: { seed: string; alt: string }) {

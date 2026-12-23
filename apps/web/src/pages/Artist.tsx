@@ -13,6 +13,8 @@ import { Cover } from "../components/Cover";
 import { EntityRating } from "../components/EntityRating";
 import { Layout } from "../components/Layout";
 import { RecordNav } from "../components/RecordNav";
+import { coverMark } from "../motion/coverMark";
+import { arrivedWith } from "../motion/travel";
 import { usePlayer } from "../player/PlayerContext";
 import { ArtistStrip } from "../shelf/ArtistStrip";
 import { PackedShelf } from "../shelf/PackedShelf";
@@ -36,14 +38,21 @@ const SEED_ALBUMS = 3;
 
 export function Artist({ id }: { id: string }) {
   const q = useQuery({ queryKey: ["artist", id], queryFn: () => getArtist(id) });
-  if (q.data) {
+  // The photo that was clicked is enough to draw the page while it loads.
+  const [known] = useState(() => arrivedWith(`artists/${id}`));
+  const artist =
+    q.data?.artist ??
+    (known && !q.isError && known.mark === `artists/${id}`
+      ? { ...known, id }
+      : null);
+  if (artist) {
     return (
       <Layout head={null}>
         <ArtistPage
           key={id}
-          artist={q.data.artist}
-          albums={q.data.albums ?? NO_ALBUMS}
-          biography={q.data.biography}
+          artist={artist}
+          albums={q.data?.albums ?? NO_ALBUMS}
+          biography={q.data?.biography}
         />
       </Layout>
     );
@@ -106,7 +115,7 @@ function ArtistPage({
   return (
     <div className="record" style={recordStyle(ink, artist.name)}>
       <div className="record-top">
-        <div className="record-cover">
+        <div className="record-cover" {...coverMark("artists", artist)}>
           <Cover
             coverArt={artist.coverArt}
             seed={artist.name}
@@ -118,7 +127,7 @@ function ArtistPage({
         <div className="record-side">
           <RecordNav />
           <h1>{artist.name}</h1>
-          <p className="record-by">{span(albums)}</p>
+          <p className="record-by">{albums.length > 0 ? span(albums) : "\u00a0"}</p>
           {biography && <Biography text={biography} />}
           <div className="record-tools">
             <button

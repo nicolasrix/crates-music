@@ -5,11 +5,12 @@ import { listAllAlbums } from "../api/client";
 import type { Album } from "../api/types";
 
 const NONE: Album[] = [];
+export const LIBRARY_KEY = ["albums", "newest", "all"] as const;
 
 /** Every album, newest first. One cached request behind all shelves. */
 export function useLibrary() {
   const query = useQuery({
-    queryKey: ["albums", "newest", "all"],
+    queryKey: LIBRARY_KEY,
     queryFn: () => listAllAlbums("newest"),
     staleTime: 60_000,
   });

@@ -1,0 +1,161 @@
+/* Movement. Records are solid: they turn, open and make room, on one clock
+   (motion/timing.ts), and nothing passes through anything else. */
+
+:root {
+  --move: 0.42s;
+  --ease-move: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* --- Pages (motion/travel.ts) ------------------------------------------- */
+::view-transition { pointer-events: none; background: var(--behind); }
+::view-transition-group(*) { animation-duration: var(--move); animation-timing-function: var(--ease-move); }
+/* Nothing cross-fades unless it says so below. */
+::view-transition-old(*),
+::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+::view-transition-image-pair(*) { isolation: auto; }
+
+html[data-travel] :is(.shell, .record) { transition: none; }
+html[data-travel] .shell > .player { view-transition-name: player; }
+html[data-travel] .shell > .sidebar.is-open { view-transition-name: drawer; }
+html[data-travel="page"] .site-head { view-transition-name: head; }
+
+::view-transition-group(sheet) { z-index: 1; }
+::view-transition-group(.print),
+::view-transition-group(.bar) { z-index: 2; }
+::view-transition-group(.bar) { overflow: clip; }
+/* The row of what comes next stands in front: a record is pulled up from
+   behind it, and put back behind it. */
+::view-transition-group(strip) { z-index: 5; }
+html[data-in-queue] .record-next { background: none; }
+::view-transition-group(cover) { z-index: 4; overflow: clip; }
+::view-transition-group(.icon) { z-index: 5; }
+::view-transition-old(.icon) { animation: print-out 0.12s linear both; }
+::view-transition-group(head) { z-index: 4; }
+::view-transition-group(player) { z-index: 3; }
+::view-transition-group(drawer) { z-index: 6; }
+
+/* The cover: the same picture twice, the sharper one on top. */
+::view-transition-old(cover),
+::view-transition-new(cover) { height: 100%; object-fit: cover; }
+::view-transition-old(player),
+::view-transition-old(head) { opacity: 0; }
+
+/* Opening: the page underneath waits until the sheet has covered it. */
+html:is([data-travel="open"], [data-travel="rise"], [data-travel="arrive"])::view-transition-new(root) { opacity: 0; }
+html:is([data-travel="close"], [data-travel="fall"], [data-travel="leave"])::view-transition-old(root) { opacity: 0; }
+html[data-travel="open"]::view-transition-new(.print) { animation: print-in 0.18s 0.28s ease-out both; }
+html[data-travel="open"]::view-transition-new(.bar) { animation: up 0.24s 0.24s var(--ease-move) both; }
+html[data-travel="close"]::view-transition-old(.print) { animation: print-out 0.09s linear both; }
+html[data-travel="close"]::view-transition-old(.bar) { animation: down 0.09s ease-in both; }
+html[data-travel="close"]::view-transition-group(cover) { animation-delay: 0.07s; animation-fill-mode: both; }
+@keyframes print-in { from { opacity: 0; } }
+@keyframes print-out { to { opacity: 0; } }
+
+html[data-travel="rise"]::view-transition-new(sheet) { animation: from-below var(--move) var(--ease-move) both; }
+html[data-travel="arrive"]::view-transition-new(sheet) { animation: from-right var(--move) var(--ease-move) both; }
+html[data-travel="fall"]::view-transition-old(sheet),
+html[data-travel="fall"]::view-transition-old(cover),
+html[data-travel="fall"]::view-transition-old(.bar),
+html[data-travel="fall"]::view-transition-old(.print) { animation: to-below var(--move) var(--ease-move) both; }
+html[data-travel="leave"]::view-transition-old(sheet),
+html[data-travel="leave"]::view-transition-old(strip),
+html[data-travel="leave"]::view-transition-old(cover),
+html[data-travel="leave"]::view-transition-old(.bar),
+html[data-travel="leave"]::view-transition-old(.print) { animation: to-right var(--move) var(--ease-move) both; }
+html:is([data-travel="fall"], [data-travel="leave"])::view-transition-group(*) { overflow: visible; }
+@keyframes from-below { from { transform: translateY(100vh); } }
+@keyframes to-below { to { transform: translateY(100vh); } }
+@keyframes from-right { from { transform: translateX(100vw); } }
+@keyframes to-right { to { transform: translateX(100vw); } }
+
+/* Two plain pages: one is gone before the other comes. */
+html[data-travel="page"]::view-transition-old(root) { animation: print-out 0.08s linear both; }
+html[data-travel="page"]::view-transition-new(root) { animation: print-in 0.16s 0.08s ease-out both; }
+
+::view-transition-old(player):only-child { opacity: 1; animation: down var(--move) var(--ease-move) both; }
+::view-transition-new(player):only-child { animation: up var(--move) var(--ease-move) both; }
+::view-transition-old(drawer):only-child { animation: slide-out 0.24s var(--ease-move) both; }
+@keyframes down { to { transform: translateY(100%); } }
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes slide-out { to { transform: translateX(-100%); } }
+
+/* --- A record on the shelf (motion/useRowMotion.ts) ---------------------- */
+.shelf-face { transform-origin: 0 50%; overflow: hidden; }
+/* What lies on a cover stays behind when it leaves, and comes back after it. */
+:is(.shelf-face, .artist-tile) :is(.shelf-play, .row-menu-trigger) { transition: opacity 0.2s; }
+:is(.shelf-face, .artist-tile)[data-landing] :is(.shelf-play, .row-menu-trigger) { opacity: 0 !important; transition: none; }
+.shelf-shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+
+/* --- The next song ------------------------------------------------------- */
+.reel { display: grid; grid-template-columns: minmax(0, 1fr); overflow: clip; }
+.reel > div { grid-area: 1 / 1; min-width: 0; }
+.reel-in { animation: reel-in var(--move) var(--ease-move); }
+.reel-out { animation: reel-out var(--move) var(--ease-move) forwards; }
+.reel.is-back { --way: -1; }
+@keyframes reel-in { from { transform: translateY(calc(var(--way, 1) * 100%)); } }
+@keyframes reel-out { to { transform: translateY(calc(var(--way, 1) * -100%)); } }
+
+/* Underlines are drawn from the left, and drawn back again. */
+.site-views a,
+.record-nav a,
+.record-by a,
+.playlist-shelf h2 a,
+.artist-tile b > span,
+.track-title,
+.shell .rec-feedback__btn,
+:is(.record, .shell > .player) .icon-btn {
+  --line: 2px;
+  --drop: 0px;
+  background-image: linear-gradient(currentColor, currentColor) !important;
+  background-repeat: no-repeat !important;
+  background-position: 0 calc(100% - var(--drop)) !important;
+  background-size: 0 var(--line) !important;
+  transition: background-size var(--move) var(--ease-move);
+}
+.site-views a { --line: 4px; --drop: 3px; }
+.record-nav a { --line: 3px; --drop: 5px; }
+.playlist-shelf h2 a { --line: 4px; }
+.shell .rec-feedback__btn,
+:is(.record, .shell > .player) .icon-btn { --line: 3px; }
+:is(.site-views, .record-nav) [aria-current],
+.shell .rec-feedback__btn.is-active,
+:is(.record, .shell > .player) .icon-btn.is-on,
+.record .icon-btn[aria-pressed="true"] { background-size: 100% var(--line) !important; }
+@media (hover: hover) {
+  :is(.record-nav, .record-by, .playlist-shelf h2) a:hover,
+  .artist-tile a:hover b > span,
+  .record-tracks button:hover .track-title { background-size: 100% var(--line) !important; }
+}
+:is(.record-nav, .record-by, .playlist-shelf h2) a:focus-visible { background-size: 100% var(--line) !important; }
+@starting-style { .record-nav [aria-current] { background-size: 0 var(--line) !important; } }
+
+/* The playing song in the list: rows stay where they are, the ink moves. */
+.record-tracks li { position: relative; isolation: isolate; }
+.record-tracks li::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  z-index: -1;
+  background: color-mix(in oklab, var(--on-ink) 14%, transparent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform var(--move) var(--ease-move);
+}
+.record-tracks li[aria-current]::before { transform: none; }
+
+/* The band makes room for itself when this record starts to play. */
+.band-room { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--move) var(--ease-move); }
+.band-room > div { min-height: 0; overflow: clip; margin-inline: -34px; padding-inline: 34px; }
+@starting-style { .band-room.is-new { grid-template-rows: 0fr; } }
+.player.is-leaving { position: fixed; inset: auto 0 0; z-index: 5; animation: down var(--move) var(--ease-move) both; }
+
+/* Pictures and lists that come late are let in, not dropped in. */
+.is-late { animation: print-in 0.2s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-in, .reel-out, .is-late, .player.is-leaving { animation: none; }
+  .reel-out, .player.is-leaving { display: none; }
+  .record-tracks li::before, .band-room, .track-title, .artist-tile b > span,
+  :is(.site-views, .record-nav, .record-by, .playlist-shelf h2) a,
+  .shell .rec-feedback__btn, :is(.record, .shell > .player) .icon-btn { transition: none; }
+}

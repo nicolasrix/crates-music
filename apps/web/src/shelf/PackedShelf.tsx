@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { Album } from "../api/types";
 import type { CoverInk } from "../color/inks";
+import { lastOpenedAlbum } from "../motion/travel";
 import { usePlayer } from "../player/PlayerContext";
 import { defaultFace, type ShelfRow as Row } from "./shelfLayout";
 import { ShelfRow } from "./ShelfRow";
@@ -23,6 +24,8 @@ export function PackedShelf({
   const { nowPlaying } = usePlayer();
   const play = usePlayRecord();
   const [faces, setFaces] = useState<ReadonlyMap<number, string>>(new Map());
+  // The record that was just looked at is still in your hand.
+  const [inHand] = useState(lastOpenedAlbum);
   // Row numbers mean something else once the shelf is laid out again.
   useEffect(() => setFaces(new Map()), [rows]);
   const onFace = useMemo(
@@ -38,10 +41,17 @@ export function PackedShelf({
       row={row}
       height={height}
       width={width}
-      facing={faces.get(i) ?? defaultFace(row, i, nowPlaying?.albumId)}
+      facing={
+        faces.get(i) ??
+        recordIn(row, inHand) ??
+        defaultFace(row, i, nowPlaying?.albumId)
+      }
       inkOf={inkOf}
       onFace={onFace[i]!}
       onPlay={play}
     />
   ));
 }
+
+const recordIn = (row: Row, id: string | null): string | null =>
+  id && row.cells.some((c) => c.record?.album.id === id) ? id : null;

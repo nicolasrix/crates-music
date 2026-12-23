@@ -4,6 +4,9 @@
 // component mounted last, leaving the others stale.
 
 import { AnchorHTMLAttributes, ReactNode, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
+
+import { travel } from "./motion/travel";
 
 const subscribers = new Set<() => void>();
 
@@ -11,33 +14,67 @@ const subscribers = new Set<() => void>();
 // /search?q=b re-renders consumers. We return a string (not an object)
 // so React's referential bail-out check works without memoization.
 function getSnapshot(): string {
-  return location.pathname + location.search;
+  return held ?? address();
 }
 
+const address = () => location.pathname + location.search;
+
+/** The address being left, while the browser takes its picture of the page:
+ *  the URL has already changed, but the old page has to stay up until then. */
+let held: string | null = null;
+let shown = "";
+
 function subscribe(cb: () => void): () => void {
+  if (subscribers.size === 0) {
+    shown = address();
+    window.addEventListener("popstate", onPop);
+  }
   subscribers.add(cb);
-  const onPop = () => cb();
-  window.addEventListener("popstate", onPop);
   return () => {
     subscribers.delete(cb);
-    window.removeEventListener("popstate", onPop);
+    if (subscribers.size === 0) window.removeEventListener("popstate", onPop);
   };
 }
 
 function notify() {
-  for (const cb of subscribers) cb();
+  held = null;
+  shown = address();
+  for (const cb of [...subscribers]) cb();
 }
 
-export function navigate(to: string) {
+function onPop(e: PopStateEvent) {
+  // Redirects announce themselves with an event of their own, and a back
+  // swipe has already been animated by the browser.
+  if (!e.isTrusted || e.hasUAVisualTransition) notify();
+  else changePage(held ?? shown);
+}
+
+function changePage(from: string, origin?: Element | null) {
+  if (from.split("?")[0] === location.pathname) {
+    notify();
+    return;
+  }
+  held = from;
+  travel({
+    from,
+    to: location.pathname,
+    origin: origin ?? null,
+    update: () => flushSync(notify),
+  });
+}
+
+/** `origin` is what was clicked; its cover is the one that travels. */
+export function navigate(to: string, origin?: Element | null) {
+  const from = held ?? address();
   history.pushState(null, "", to);
-  notify();
+  changePage(from, origin);
 }
 
 export function useRoute(): {
   path: string;
   search: string;
   pathname: string;
-  navigate: (to: string) => void;
+  navigate: typeof navigate;
 } {
   const full = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const qIdx = full.indexOf("?");
@@ -57,6 +94,8 @@ export function Link({
   to: string;
   children: ReactNode;
   className?: string;
+  /** Extra attributes, `data-*` included. */
+  [data: `data-${string}`]: string | undefined;
 } & Omit<
   AnchorHTMLAttributes<HTMLAnchorElement>,
   "href" | "className" | "onClick"
@@ -73,7 +112,7 @@ export function Link({
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
-        navigate(to);
+        navigate(to, e.currentTarget);
       }}
     >
       {children}

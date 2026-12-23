@@ -178,15 +178,16 @@ describe("facing a record out", () => {
 
   it("slides later spines along when the row has room", () => {
     expect(facePlacement(row(true), 1, { width: 560, faceSize: 200 })).toEqual({
-      left: 180,
-      shift: 200,
+      before: 0,
+      after: 200,
     });
   });
 
   it("stays on screen at every position when it has none", () => {
     for (const i of [0, 1, 2, 3]) {
-      const { left, shift } = facePlacement(row(false), i, { width: 360, faceSize: 200 });
-      expect(shift).toBe(0);
+      const { before } = facePlacement(row(false), i, { width: 360, faceSize: 200 });
+      const { x, width } = row(false).cells[i]!;
+      const left = before + x + width;
       expect(left).toBeGreaterThanOrEqual(0);
       expect(left + 200).toBeLessThanOrEqual(360);
     }

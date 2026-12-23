@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 
 import type { Album } from "../api/types";
 import { useCoverInks } from "../color/inkStore";
+import { lastOpenedAlbum } from "../motion/travel";
 import { singleRow, toRecord } from "./shelfLayout";
 import { ShelfRow } from "./ShelfRow";
 import { usePlayRecord } from "./usePlayRecord";
@@ -24,7 +25,7 @@ export function RecordRow({
   const { height } = useShelfSize(ref);
   const { inkOf } = useCoverInks(albums);
   const row = useMemo(() => singleRow(albums.map(toRecord)), [albums]);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(lastOpenedAlbum);
   const playAlbum = usePlayRecord();
 
   const last = row.cells.at(-1);
