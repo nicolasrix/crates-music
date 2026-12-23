@@ -208,7 +208,7 @@ through `NODE_EXTRA_CA_CERTS` setup.
   ratings](#library-ratings-likedislike)). Clicks POST to
   `/v1/recommend/feedback` with the active recommend session id and
   re-render with the returned `(up, down)` counts. Clicking an
-  already-active thumb clears the vote. Locked unless the current track
+  already-active thumb clears the vote. Hidden unless the current track
   was pushed by the autoplay refill (rating a self-picked track would
   feed misleading recommender signal).
 - The `playback.start` RUM mark (measured from `src` set → first

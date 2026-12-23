@@ -6,7 +6,9 @@
 // Each browse section (albums / artists / tracks) has three sub-items —
 // recently added / most played / random — rendered as indented sub-rows
 // below the parent. Sub-items match the URL exactly; the parent stays
-// active for any sub-page (via `prefix`).
+// active for any sub-page (via `prefix`). On desktop only the current
+// section shows its sub-items, which leaves room for the playlists; the
+// phone drawer shows them all, because it closes after every tap.
 
 import { Boxes, Disc3, Download, Heart, Home as HomeIcon, ListMusic, Radio, User, Search, Plus, SlidersHorizontal } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -248,7 +250,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps = {}) {
             <span>{item.label}</span>
           </Link>
           {item.subs && (
-            <div className="nav-subs">
+            <div
+              className={`nav-subs ${isParentActive(item) ? "" : "is-collapsed"}`.trim()}
+            >
               {item.subs.map((sub) => (
                 <Link
                   key={sub.to}
