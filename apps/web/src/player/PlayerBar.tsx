@@ -17,9 +17,11 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { artAttrs, useCoverPalette } from "../components/ArtworkPalette";
 import { coverArtUrl } from "../api/client";
+import { useCoverInk } from "../color/inkStore";
+import { readableOn } from "../color/inks";
 import { beginTrackDrag, usePointerFine } from "../dnd/trackDrag";
 import { Cover } from "../components/Cover";
 import { EntityRating } from "../components/EntityRating";
@@ -33,6 +35,7 @@ import { nextMode, type PlayMode } from "./playMode";
 import { usePlayMode } from "./PlayModeContext";
 import { usePlayer } from "./PlayerContext";
 import { useRecommendationFeedback } from "./useRecommendationFeedback";
+import { useScrub } from "./useScrub";
 import { VolumeControl } from "./VolumeControl";
 
 // Wording for the tri-state shuffle button. Kept next to the button
@@ -53,9 +56,6 @@ export function PlayerBar() {
     prev,
     hasNext,
     hasPrev,
-    queueLength,
-    outputEnabled,
-    setOutputEnabled,
   } = usePlayer();
   // Tint the bar from the *playing* track's cover — not the page being
   // browsed. Same 600px URL as the detail pages, so the palette query
@@ -65,13 +65,14 @@ export function PlayerBar() {
       ? coverArtUrl(nowPlaying.coverArt, 600, nowPlaying.album ?? nowPlaying.title)
       : null,
   );
-  const { path } = useRoute();
-  const { autoplay, setAutoplay } = useAutoplay();
-  const { mode, cycleMode } = usePlayMode();
-  const onQueuePage = path === "/queue";
   // Desktop-only: drag the now-playing card onto a sidebar playlist. Same
   // pointer:fine gate as the tracklist rows.
   const pointerFine = usePointerFine();
+  // Only used on the record pages, where the bar is printed in solid ink.
+  const ink = useCoverInk(
+    nowPlaying?.coverArt,
+    nowPlaying?.album ?? nowPlaying?.title ?? "",
+  );
   // Fade the card while it's the drag source (mirrors the tracklist rows).
   const [dragging, setDragging] = useState(false);
 
@@ -89,9 +90,14 @@ export function PlayerBar() {
   }
 
   const art = artAttrs(palette);
+  const style = {
+    ...art.style,
+    "--ink": ink.ground,
+    "--on-ink": readableOn(ink.ground),
+  } as CSSProperties;
 
   return (
-    <div className={`player ${art.className}`} style={art.style}>
+    <div className={`player ${art.className}`} style={style}>
       <div
         className={`np${pointerFine ? " is-draggable" : ""}${dragging ? " is-dragging" : ""}`}
         draggable={pointerFine}
@@ -144,20 +150,7 @@ export function PlayerBar() {
 
       <div className="transport-col">
         <div className="transport">
-          <button
-            className={`icon-btn shuffle-btn ${mode === "in_order" ? "" : "is-on"}`}
-            onClick={cycleMode}
-            aria-label={`play mode: ${MODE_LABEL[mode]}`}
-            // Tri-state, so the title has to say both what it is now and
-            // what one more click gets you — a lit-vs-unlit icon can't.
-            title={`${MODE_LABEL[mode]} — click for ${MODE_LABEL[nextMode(mode)]}`}
-            aria-pressed={mode !== "in_order"}
-          >
-            <Shuffle size={18} strokeWidth={1.5} />
-            {mode === "smart_shuffle" && (
-              <Sparkles className="shuffle-badge" size={10} strokeWidth={2} />
-            )}
-          </button>
+          <ShuffleButton />
           <button
             className="icon-btn"
             disabled
@@ -196,152 +189,99 @@ export function PlayerBar() {
           >
             <SkipForward size={18} strokeWidth={1.5} />
           </button>
-          <button
-            className={`icon-btn ${autoplay ? "is-on" : ""}`}
-            onClick={() => setAutoplay(!autoplay)}
-            aria-label="autoplay"
-            title="autoplay (keeps the queue topped up with recommendations)"
-          >
-            <Sparkles size={18} strokeWidth={1.5} />
-          </button>
+          <AutoplayButton />
         </div>
         <Scrubber />
       </div>
 
-      <div className="right-cluster">
-        <EntityRating kind="track" id={nowPlaying.id} />
-        <RecommendationFeedback trackId={nowPlaying.id} />
-        {/* Owns its own open state and the panel it opens, so the bar
-            stays a bar — see LyricsPanel for why the panel portals out
-            of here rather than rendering as a child. */}
-        <LyricsToggle />
-        <button
-          className={`icon-btn ${outputEnabled ? "is-on" : ""}`}
-          onClick={() => setOutputEnabled(!outputEnabled)}
-          aria-label={outputEnabled ? "audio plays on this device" : "remote control only (silent)"}
-          aria-pressed={outputEnabled}
-          title={
-            outputEnabled
-              ? "Audio output: this device. Tap to make this a silent remote — playback continues on your other device."
-              : "Remote control only — this device is silent. Tap to play audio here too."
-          }
-        >
-          {outputEnabled ? (
-            <Speaker size={18} strokeWidth={1.5} />
-          ) : (
-            <Cast size={18} strokeWidth={1.5} />
-          )}
-        </button>
-        <VolumeControl />
-        <Link
-          to="/queue"
-          className={`icon-btn queue-btn ${onQueuePage ? "is-on" : ""}`}
-          aria-label={`open queue (${queueLength} item${queueLength === 1 ? "" : "s"})`}
-        >
-          <ListMusic size={18} strokeWidth={1.5} />
-          {queueLength > 0 && <span className="queue-count tabular">{queueLength}</span>}
-        </Link>
-      </div>
+      <PlayerTools trackId={nowPlaying.id} />
     </div>
   );
 }
 
-// Scrubber — pulls position + duration from the underlying <audio> element
-// (exposed via PlayerContext) on each animation frame while playing. We
-// don't broadcast timeupdate through React state on the context itself
-// because it would re-render every consumer 4–60×/s.
-//
-// Seek model: pointerdown captures the pointer and starts a drag. While
-// dragging, the bar shows a *preview* ratio (so the thumb tracks the
-// cursor immediately, decoupled from the RAF read of audio.currentTime).
-// pointerup commits the preview to audio.currentTime. Click-without-drag
-// is just a degenerate drag — same code path.
+export function ShuffleButton() {
+  const { mode, cycleMode } = usePlayMode();
+  return (
+    <button
+      className={`icon-btn shuffle-btn ${mode === "in_order" ? "" : "is-on"}`}
+      onClick={cycleMode}
+      aria-label={`play mode: ${MODE_LABEL[mode]}`}
+      // Tri-state, so the title has to say both what it is now and
+      // what one more click gets you — a lit-vs-unlit icon can't.
+      title={`${MODE_LABEL[mode]} — click for ${MODE_LABEL[nextMode(mode)]}`}
+      aria-pressed={mode !== "in_order"}
+    >
+      <Shuffle size={18} strokeWidth={1.5} />
+      {mode === "smart_shuffle" && (
+        <Sparkles className="shuffle-badge" size={10} strokeWidth={2} />
+      )}
+    </button>
+  );
+}
+
+export function AutoplayButton() {
+  const { autoplay, setAutoplay } = useAutoplay();
+  return (
+    <button
+      className={`icon-btn ${autoplay ? "is-on" : ""}`}
+      onClick={() => setAutoplay(!autoplay)}
+      aria-label="autoplay"
+      title="autoplay (keeps the queue topped up with recommendations)"
+    >
+      <Sparkles size={18} strokeWidth={1.5} />
+    </button>
+  );
+}
+
+/** Everything about the playing song that isn't transport: ratings, lyrics,
+ *  output, volume, queue. Shared by the bar and the sleeve page. */
+export function PlayerTools({ trackId }: { trackId: string }) {
+  const { outputEnabled, setOutputEnabled, queueLength } = usePlayer();
+  const onQueuePage = useRoute().path === "/queue";
+  return (
+    <div className="right-cluster">
+      <EntityRating kind="track" id={trackId} />
+      <RecommendationFeedback trackId={trackId} />
+      {/* Owns its own open state and the panel it opens, so the bar
+          stays a bar — see LyricsPanel for why the panel portals out
+          of here rather than rendering as a child. */}
+      <LyricsToggle />
+      <button
+        className={`icon-btn ${outputEnabled ? "is-on" : ""}`}
+        onClick={() => setOutputEnabled(!outputEnabled)}
+        aria-label={outputEnabled ? "audio plays on this device" : "remote control only (silent)"}
+        aria-pressed={outputEnabled}
+        title={
+          outputEnabled
+            ? "Audio output: this device. Tap to make this a silent remote — playback continues on your other device."
+            : "Remote control only — this device is silent. Tap to play audio here too."
+        }
+      >
+        {outputEnabled ? (
+          <Speaker size={18} strokeWidth={1.5} />
+        ) : (
+          <Cast size={18} strokeWidth={1.5} />
+        )}
+      </button>
+      <VolumeControl />
+      <Link
+        to="/queue"
+        className={`icon-btn queue-btn ${onQueuePage ? "is-on" : ""}`}
+        aria-label={`open queue (${queueLength} item${queueLength === 1 ? "" : "s"})`}
+      >
+        <ListMusic size={18} strokeWidth={1.5} />
+        {queueLength > 0 && <span className="queue-count tabular">{queueLength}</span>}
+      </Link>
+    </div>
+  );
+}
+
 function Scrubber() {
-  const { isPlaying, audio } = usePlayer();
-  const [position, setPosition] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const rafRef = useRef<number | null>(null);
-  const draggingRef = useRef(false);
-  const [dragPct, setDragPct] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!audio) return;
-    const tick = () => {
-      // Don't fight the user: while they're dragging, the preview owns the
-      // displayed position. Reading audio.currentTime here would still be
-      // safe (we don't write it until release) but the extra setState
-      // would just churn re-renders that get overridden by dragPct anyway.
-      if (!draggingRef.current) {
-        setPosition(audio.currentTime || 0);
-        setDuration(audio.duration || 0);
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    if (isPlaying) {
-      tick();
-    } else {
-      setPosition(audio.currentTime || 0);
-      setDuration(audio.duration || 0);
-    }
-    return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-    };
-  }, [isPlaying, audio]);
-
-  function ratioFromEvent(
-    e: React.PointerEvent<HTMLDivElement>,
-    el: HTMLDivElement
-  ): number {
-    const rect = el.getBoundingClientRect();
-    const ratio = (e.clientX - rect.left) / rect.width;
-    return Math.max(0, Math.min(1, ratio));
-  }
-
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!audio || !audio.duration) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    draggingRef.current = true;
-    setDragPct(ratioFromEvent(e, e.currentTarget) * 100);
-  };
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    setDragPct(ratioFromEvent(e, e.currentTarget) * 100);
-  };
-  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    if (dragPct !== null && audio?.duration) {
-      audio.currentTime = (dragPct / 100) * audio.duration;
-      setPosition(audio.currentTime);
-    }
-    setDragPct(null);
-  };
-
-  const playPct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
-  const pct = dragPct ?? playPct;
-  // While dragging, also show the previewed time on the left readout — this
-  // makes "I want to go to ~2:45" land in seconds rather than guess-and-check.
-  const previewSeconds =
-    dragPct !== null && duration > 0 ? (dragPct / 100) * duration : position;
-
+  const { pct, seconds, duration, dragging, slider } = useScrub();
   return (
     <div className="scrub">
-      <span className="time">{fmtDuration(previewSeconds)}</span>
-      <div
-        className={`scrub-bar ${dragPct !== null ? "is-dragging" : ""}`}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        role="slider"
-        aria-label="seek"
-        aria-valuemin={0}
-        aria-valuemax={Math.round(duration)}
-        aria-valuenow={Math.round(previewSeconds)}
-      >
+      <span className="time">{fmtDuration(seconds)}</span>
+      <div className={`scrub-bar ${dragging ? "is-dragging" : ""}`} {...slider}>
         <div className="fill" style={{ width: `${pct}%` }} />
         <div className="thumb" style={{ left: `${pct}%` }} />
       </div>

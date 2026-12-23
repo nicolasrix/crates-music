@@ -21,13 +21,16 @@ import { Playlist } from "./pages/Playlist";
 import { Queue } from "./pages/Queue";
 import { Search } from "./pages/Search";
 import { SearchBucket } from "./pages/SearchBucket";
+import { Shelf } from "./pages/Shelf";
 import { SignIn } from "./pages/SignIn";
+import { Sleeve } from "./pages/Sleeve";
 import { Station } from "./pages/Station";
 import { Tracks } from "./pages/Tracks";
 import { AutoplayProvider } from "./player/AutoplayContext";
 import { PlayModeProvider } from "./player/PlayModeContext";
 import { PlayerBar } from "./player/PlayerBar";
-import { PlayerProvider } from "./player/PlayerContext";
+import { PlayerProvider, usePlayer } from "./player/PlayerContext";
+import { isRecordPage, sleeveAlbumId, sleeveHasPlayer } from "./recordPages";
 import { modeFromSlug } from "./pages/listMode";
 import { useRoute } from "./router";
 import { initRum } from "./rum";
@@ -73,9 +76,9 @@ export function App() {
                   shuffle marks its mixed-in tracks as recommendations
                   through the same provenance set autoplay uses. */}
               <PlayModeProvider>
-                <div className="shell">
+                <div className={`shell ${isRecordPage(path) ? "is-bare" : ""}`}>
                   <Routed path={path} />
-                  <PlayerBar />
+                  <PlayerSlot path={path} />
                 </div>
               </PlayModeProvider>
             </AutoplayProvider>
@@ -84,6 +87,12 @@ export function App() {
       </SyncProvider>
     </ToastProvider>
   );
+}
+
+// A sleeve showing the playing album has the controls in its track list.
+function PlayerSlot({ path }: { path: string }) {
+  const { nowPlaying } = usePlayer();
+  return sleeveHasPlayer(path, nowPlaying?.albumId) ? null : <PlayerBar />;
 }
 
 function Routed({ path }: { path: string }) {
@@ -111,6 +120,10 @@ function Routed({ path }: { path: string }) {
   m = path.match(/^\/playlists\/([^/]+)$/);
   if (m && m[1]) return <Playlist id={m[1]} />;
 
+  if (path === "/shelf") return <Shelf />;
+  if (path === "/sleeve" || sleeveAlbumId(path)) {
+    return <Sleeve albumId={sleeveAlbumId(path)} />;
+  }
   if (path === "/crates") return <Crates />;
   if (path === "/search") return <Search />;
   if (path === "/search/artists") return <SearchBucket bucket="artists" />;
