@@ -21,6 +21,7 @@ import { PackedShelf } from "../shelf/PackedShelf";
 import { recordStyle } from "../shelf/recordStyle";
 import { discography, packRows } from "../shelf/shelfLayout";
 import { TrackList } from "../shelf/TrackList";
+import { usePageInk } from "../shelf/usePageInk";
 import { useShelfSize } from "../shelf/useShelfSize";
 import { useSimilarArtists } from "../shelf/useSimilar";
 import {
@@ -86,6 +87,7 @@ function ArtistPage({
   biography: string | undefined;
 }) {
   const ink = useCoverInk(artist.coverArt, artist.name);
+  usePageInk(ink);
   const { nowPlaying } = usePlayer();
   const { playList } = usePlayback();
   const queryClient = useQueryClient();

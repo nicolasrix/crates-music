@@ -3,6 +3,7 @@
    then component classes that read them, then Tailwind's three layers — so
    utility classes can still override component classes when applied on JSX. */
 @import "./styles/tokens.css";
+@import "./styles/scrollbar.css";
 @import "./styles/components.css";
 @import "./styles/lyrics.css";
 @import "./styles/records.css";

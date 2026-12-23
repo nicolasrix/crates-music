@@ -14,7 +14,8 @@
 ::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
 ::view-transition-image-pair(*) { isolation: auto; }
 
-html[data-travel] :is(.shell, .record) { transition: none; }
+html[data-travel] :is(.shell, .shell > main, .record) { transition: none; }
+html[data-travel] .record { box-shadow: var(--beside, 0) 0 var(--ink); }
 html[data-travel] .shell > .player { view-transition-name: player; }
 html[data-travel] .shell > .sidebar.is-open { view-transition-name: drawer; }
 html[data-travel="page"] .site-head { view-transition-name: head; }

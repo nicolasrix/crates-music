@@ -142,6 +142,7 @@ function run(
   const oldSheet = document.querySelector<HTMLElement>(".record");
   const startBox = start?.getBoundingClientRect();
   const sheetBox = oldSheet?.getBoundingClientRect();
+  const besideOld = scrollbarWidth();
   const picture = start?.querySelector("img")?.currentSrc;
   const mark = start?.dataset.cover;
   const oldStrip = inQueue ? stripTiles() : null;
@@ -158,7 +159,7 @@ function run(
   if (swiped !== null) {
     const cover = oldSheet?.querySelector<HTMLElement>(".cover-strip > :first-child");
     if (cover) name(cover, "cover");
-    if (oldSheet) name(oldSheet, "sheet");
+    if (oldSheet) nameWhole(oldSheet);
   } else if (inQueue) nameStrip();
   root.dataset.travel = swiped === null ? kind : "swipe";
   root.toggleAttribute("data-pulled", bar !== undefined);
@@ -173,7 +174,7 @@ function run(
     if (swiped !== null) {
       const cover = newSheet?.querySelector<HTMLElement>(".cover-strip > :first-child");
       if (cover) name(cover, "cover");
-      if (newSheet) name(newSheet, "sheet");
+      if (newSheet) nameWhole(newSheet);
       return;
     }
     if (inQueue) {
@@ -191,13 +192,13 @@ function run(
       landing?.setAttribute("data-landing", "");
       if (sheetBox) {
         const box = end.getBoundingClientRect();
-        clip = { of: "old", from: inset(sheetBox), to: inset(sheetBox, box) };
+        clip = { of: "old", from: inset(sheetBox, whole(sheetBox, besideOld)), to: inset(sheetBox, box) };
       }
       return;
     }
     if (!newSheet || kind === "page") return;
     if (kind !== "open") {
-      name(newSheet, "sheet");
+      nameWhole(newSheet);
       return;
     }
     nameSheet(newSheet, inQueue);
@@ -211,7 +212,7 @@ function run(
       const hole = bar
         ? new DOMRect(bar.x, bar.y, bar.width, innerHeight - bar.y)
         : startBox;
-      clip = { of: "new", from: inset(box, hole), to: inset(box) };
+      clip = { of: "new", from: inset(box, hole), to: inset(box, whole(box, scrollbarWidth())) };
     }
   });
   mine.ready.then(
@@ -290,9 +291,18 @@ function onScreen(el: HTMLElement): boolean {
   );
 }
 
-/** Clips `sheet` to `hole`, or to the part of it that is on screen. */
-function inset(sheet: DOMRect, hole?: DOMRect): string {
-  const to = hole ?? new DOMRect(sheet.x, sheet.y, sheet.width, innerHeight - sheet.y);
+/** The part of a sheet that is on screen, and the scrollbar beside it. */
+const whole = (sheet: DOMRect, beside: number) =>
+  new DOMRect(sheet.x, sheet.y, sheet.width + beside, innerHeight - sheet.y);
+
+/** Zero where scrollbars lie over the page, as on phones. */
+function scrollbarWidth(): number {
+  const main = document.querySelector<HTMLElement>(".shell > main");
+  return main ? main.offsetWidth - main.clientWidth : 0;
+}
+
+/** Clips `sheet` to `to`. */
+function inset(sheet: DOMRect, to: DOMRect): string {
   const sides = [
     to.top - sheet.top,
     sheet.right - to.right,
@@ -315,8 +325,14 @@ export function name(el: HTMLElement, as: string, kind?: string) {
   named = [...named, el];
 }
 
-function nameSheet(record: HTMLElement, inQueue: boolean) {
+/** A sheet covers the scrollbar too, or that would change on its own. */
+function nameWhole(record: HTMLElement) {
+  record.style.setProperty("--beside", `${scrollbarWidth()}px`);
   name(record, "sheet");
+}
+
+function nameSheet(record: HTMLElement, inQueue: boolean) {
+  nameWhole(record);
   record
     .querySelectorAll<HTMLElement>(
       ":scope > :not(.record-top), :scope > .record-top > :not(.record-cover)",
@@ -338,6 +354,7 @@ export function clearNames() {
   for (const el of named) {
     el.style.removeProperty("view-transition-name");
     el.style.removeProperty("view-transition-class");
+    el.style.removeProperty("--beside");
   }
   named = [];
   landing?.removeAttribute("data-landing");
