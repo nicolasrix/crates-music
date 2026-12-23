@@ -4,13 +4,11 @@
 // prompt, the gateway calls the CLaMP 3 text encoder, and the same content
 // ANN that powers /v1/recommend/next returns the top N tracks.
 //
-// State machine mirrors Album.tsx's station-from-album: a discriminated
-// union with idle / loading / unavailable / error so the render branch
+// State machine is a discriminated union with idle / loading / unavailable / error so the render branch
 // stays exhaustive. We don't cache results with TanStack Query — text
 // prompts are one-shot user gestures, and a cached "sunny afternoon"
 // from yesterday would silently mask newly-ingested tracks.
 
-import { Radio } from "lucide-react";
 import type { PlaySource } from "../sync/types";
 import { useState } from "react";
 
@@ -21,8 +19,6 @@ import {
 import { getSong } from "../api/client";
 import { Layout } from "../components/Layout";
 import { TrackTable } from "../components/TrackTable";
-import { usePageTint } from "../components/usePageTint";
-import { trackTint } from "../color/pageTint";
 import type { Track } from "../api/types";
 import { usePlayback } from "../sync/usePlayback";
 
@@ -45,12 +41,6 @@ export function Station() {
   const [n, setN] = useState(DEFAULT_N);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const { playList } = usePlayback();
-
-  // The playing song colours the page until a prompt returns tracks.
-  const palette = usePageTint(
-    [status.kind === "ready" ? trackTint(status.tracks[0]) : null],
-    status.kind === "loading",
-  );
 
   async function run() {
     const trimmed = text.trim();
@@ -85,15 +75,10 @@ export function Station() {
   }
 
   return (
-    <Layout breadcrumb="station" palette={palette}>
+    <Layout>
       <div className="section">
         <div className="section-head">
           <h2>
-            <Radio
-              size={18}
-              strokeWidth={1.5}
-              style={{ verticalAlign: "-3px", marginRight: 8 }}
-            />
             playlist from a prompt
           </h2>
         </div>

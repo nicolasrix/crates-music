@@ -1,24 +1,21 @@
-// Left navigation. 240px fixed width; brand row + search + nav-groups for
-// browse / playlists / system. The active state has a 2px amber rule offset
-// from the top/bottom of the row — see .nav-item.is-active::before in
-// styles/components.css.
+// The navigation drawer: search, pages, playlists, settings. It slides in over
+// every page and closes after a click. Browsing lives on the shelf, so this
+// holds what isn't a shelf. While a song is being dragged Layout opens it by
+// itself, because the playlists in it are the drop targets.
 //
-// Each browse section (albums / artists / tracks) has three sub-items —
-// recently added / most played / random — rendered as indented sub-rows
-// below the parent. Sub-items match the URL exactly; the parent stays
-// active for any sub-page (via `prefix`). On desktop only the current
-// section shows its sub-items, which leaves room for the playlists; the
-// phone drawer shows them all, because it closes after every tap.
+// Sub-items match the URL exactly; their parent stays active for any sub-page.
 
-import { Boxes, Disc, Disc3, Download, Heart, Home as HomeIcon, Library, ListMusic, Radio, User, Search, Plus, SlidersHorizontal } from "lucide-react";
+import { Boxes, Disc, Download, Heart, Library, ListMusic, ListOrdered, LogOut, Radio, Search, Plus, SlidersHorizontal } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { addTrackToPlaylist, createPlaylist, listPlaylists } from "../api/playlists";
+import { addTrackToPlaylist, listPlaylists } from "../api/playlists";
 import { getTrackDragData, isTrackDrag } from "../dnd/trackDrag";
 import { Link, navigate, useRoute } from "../router";
 import { useToast } from "../toast/ToastContext";
 import { playlistAddMessage } from "../utils/playlistAddMessage";
+import { useAuth } from "../auth/AuthContext";
 import { BrandMark } from "./BrandMark";
+import { useCreatePlaylist } from "./useCreatePlaylist";
 
 interface SubItem {
   to: string;
@@ -44,58 +41,43 @@ const SECTION_SUBS = [
 ] as const;
 
 const BROWSE: NavItem[] = [
-  { to: "/", label: "home", icon: <HomeIcon size={18} strokeWidth={1.5} /> },
-  {
-    to: "/shelf",
-    label: "shelf",
-    icon: <Library size={18} strokeWidth={1.5} />,
-  },
+  { to: "/", label: "shelf", icon: <Library size={18} strokeWidth={1.5} /> },
   {
     to: "/sleeve",
     label: "now playing",
     icon: <Disc size={18} strokeWidth={1.5} />,
-    prefix: "/sleeve",
   },
   {
-    to: "/albums",
-    label: "albums",
-    icon: <Disc3 size={18} strokeWidth={1.5} />,
-    prefix: "/albums",
-    subs: SECTION_SUBS.map((s) => ({ to: `/albums${s.to}`, label: s.label })),
-  },
-  {
-    to: "/artists",
-    label: "artists",
-    icon: <User size={18} strokeWidth={1.5} />,
-    prefix: "/artists",
-    subs: SECTION_SUBS.map((s) => ({ to: `/artists${s.to}`, label: s.label })),
+    to: "/queue",
+    label: "queue",
+    icon: <ListOrdered size={18} strokeWidth={1.5} />,
   },
   {
     to: "/tracks",
-    label: "tracks",
+    label: "all songs",
     icon: <ListMusic size={18} strokeWidth={1.5} />,
     prefix: "/tracks",
     subs: SECTION_SUBS.map((s) => ({ to: `/tracks${s.to}`, label: s.label })),
   },
   {
-    to: "/crates",
-    label: "crates",
-    icon: <Boxes size={18} strokeWidth={1.5} />,
-  },
-  {
     to: "/liked",
-    label: "liked songs",
+    label: "liked",
     icon: <Heart size={18} strokeWidth={1.5} />,
-  },
-  {
-    to: "/downloads",
-    label: "downloads",
-    icon: <Download size={18} strokeWidth={1.5} />,
   },
   {
     to: "/station",
     label: "station",
     icon: <Radio size={18} strokeWidth={1.5} />,
+  },
+  {
+    to: "/crates",
+    label: "dig through crates",
+    icon: <Boxes size={18} strokeWidth={1.5} />,
+  },
+  {
+    to: "/downloads",
+    label: "downloads",
+    icon: <Download size={18} strokeWidth={1.5} />,
   },
 ];
 
@@ -111,8 +93,8 @@ const SYSTEM: NavItem[] = [
 ];
 
 interface SidebarProps {
-  /** Drawer state — only meaningful ≤768px where the sidebar is
-   *  off-canvas; on desktop the class has no effect. */
+  /** A song is being dragged: open, and show only what it can be dropped on. */
+  dropping?: boolean;
   open?: boolean;
   /** Called when a navigation inside the sidebar should dismiss the
    *  drawer (same-page navigations don't remount Layout, so closing
@@ -120,7 +102,11 @@ interface SidebarProps {
   onClose?: () => void;
 }
 
-export function Sidebar({ open = false, onClose }: SidebarProps = {}) {
+export function Sidebar({
+  open = false,
+  dropping = false,
+  onClose,
+}: SidebarProps = {}) {
   const { path, search } = useRoute();
   const isParentActive = (item: NavItem) => {
     if (item.prefix && (path === item.prefix || path.startsWith(item.prefix + "/"))) return true;
@@ -156,7 +142,6 @@ export function Sidebar({ open = false, onClose }: SidebarProps = {}) {
 
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [creating, setCreating] = useState(false);
   // Playlist id currently under a track drag (desktop DnD) — drives the
   // drop-target highlight. See dnd/trackDrag; touch never starts a drag.
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -191,37 +176,12 @@ export function Sidebar({ open = false, onClose }: SidebarProps = {}) {
     queryFn: listPlaylists,
     staleTime: 60_000,
   });
-  // Lightweight playlist creation — prompt() is sufficient for a single-
-  // user app and avoids introducing a modal primitive that nothing else
-  // uses. Once any other surface needs a modal, swap this for a proper
-  // controlled dialog.
-  async function newPlaylist() {
-    if (creating) return;
-    const raw = window.prompt("playlist name");
-    if (raw === null) return;
-    const name = raw.trim();
-    if (name.length === 0) return;
-    setCreating(true);
-    try {
-      const created = await createPlaylist(name);
-      // Refresh the playlists query so any future sidebar/playlists list
-      // picks the new one up.
-      await queryClient.invalidateQueries({ queryKey: ["playlists"] });
-      if (created.id) {
-        navigate(`/playlists/${created.id}`);
-      }
-    } catch (e) {
-      toast(`couldn't create playlist: ${(e as Error).message}`, {
-        variant: "error",
-      });
-    } finally {
-      setCreating(false);
-    }
-  }
+  const { create: newPlaylist, creating } = useCreatePlaylist();
+  const { logout } = useAuth();
 
   return (
     <aside
-      className={`sidebar ${open ? "is-open" : ""}`}
+      className={`sidebar ${open || dropping ? "is-open" : ""} ${dropping ? "is-dropping" : ""}`}
       // Delegated close-on-navigate: any anchor click inside the drawer
       // (nav items, sub-items, playlists) dismisses it. Buttons (search
       // submit, new-playlist) intentionally keep it open.
@@ -278,10 +238,12 @@ export function Sidebar({ open = false, onClose }: SidebarProps = {}) {
         </div>
       ))}
 
-      <div className="nav-group">playlists</div>
+      <div className="nav-group for-drop">
+        {dropping ? "drop it on a playlist" : "playlists"}
+      </div>
       <button
         className="nav-item nav-item-button"
-        onClick={newPlaylist}
+        onClick={() => void newPlaylist()}
         disabled={creating}
         type="button"
       >
@@ -289,7 +251,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps = {}) {
         <span>{creating ? "creating…" : "new playlist"}</span>
       </button>
       {playlistsQ.data && playlistsQ.data.length > 0 && (
-        <div className="nav-subs">
+        <div className="nav-subs for-drop">
           {playlistsQ.data.map((p) => {
             const to = `/playlists/${p.id}`;
             const isDropTarget = dropTargetId === p.id;
@@ -348,6 +310,14 @@ export function Sidebar({ open = false, onClose }: SidebarProps = {}) {
           )}
         </div>
       ))}
+      <button
+        type="button"
+        className="nav-item nav-item-button"
+        onClick={() => void logout()}
+      >
+        <LogOut size={18} strokeWidth={1.5} />
+        <span>sign out</span>
+      </button>
     </aside>
   );
 }

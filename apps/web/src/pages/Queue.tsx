@@ -15,7 +15,6 @@
 // playback — not what the user means by "clear the queue".
 
 import { ChevronDown, ChevronUp, ChevronsUp, Play, Trash2, X } from "lucide-react";
-import { coverArtUrl } from "../api/client";
 import { Cover } from "../components/Cover";
 import { Layout } from "../components/Layout";
 import { TrackRowMenu } from "../components/TrackRowMenu";
@@ -70,7 +69,7 @@ export function Queue() {
   }
 
   return (
-    <Layout breadcrumb="queue">
+    <Layout>
       {currentTrack && <NowPlayingCard track={currentTrack} />}
 
       <div className="section">
@@ -139,21 +138,10 @@ export function Queue() {
   );
 }
 
-// "Now playing" card — sits above the up-next table. The blurred cover
-// is a separate absolutely-positioned <div> rather than a CSS
-// background on the card itself, so we can blur + dim it independently
-// of the foreground text.
+// The playing song, above the up-next table.
 function NowPlayingCard({ track }: { track: Track }) {
-  const cover = coverArtUrl(track.coverArt, 600, track.album ?? track.title);
   return (
     <div className="now-playing-card">
-      {cover && (
-        <div
-          className="now-playing-backdrop"
-          style={{ backgroundImage: `url(${cover})` }}
-          aria-hidden
-        />
-      )}
       <div className="now-playing-body">
         <div className="now-playing-cover">
           <Cover
@@ -164,7 +152,6 @@ function NowPlayingCard({ track }: { track: Track }) {
           />
         </div>
         <div className="now-playing-meta">
-          <div className="now-playing-kind">now playing</div>
           <div className="now-playing-title">{track.title}</div>
           <div className="now-playing-sub">
             {track.artistId && track.artist ? (

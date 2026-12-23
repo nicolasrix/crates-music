@@ -1,43 +1,26 @@
-// Library-wide search results. Reads ?q= from the URL — the sidebar input
-// owns the input field and navigates here on submit. Keeping the input
-// outside this page means the search box stays mounted (and focused)
-// across navigation between /search?q=… and other routes.
-//
-// Layout is a single-screen overview: artists and albums sit side-by-side
-// at the top, tracks span full width below. Each section is capped so
-// the entire page is visible without scrolling — top 3 hero cards plus
-// (for tracks) a small table of next-best results. "see all N →" links
-// route to /search/{artists,albums,tracks}?q=… for full bucket browsing.
+// Search results for ?q=, which the header's search box owns: artists as a
+// strip of photos, records as a shelf, songs as a list. "See all" leads to
+// /search/{artists,albums,tracks} with every hit of one kind.
 
 import { useQuery } from "@tanstack/react-query";
 import type { PlaySource } from "../sync/types";
 import { useMemo } from "react";
 import { listArtists, searchAll } from "../api/client";
-import { AlbumHeroCard } from "../components/AlbumHeroCard";
-import { AlbumTable } from "../components/AlbumTable";
-import { ArtistHeroCard } from "../components/ArtistHeroCard";
-import { ArtistTable } from "../components/ArtistTable";
 import { Layout } from "../components/Layout";
-import { TrackHeroCard } from "../components/TrackHeroCard";
 import { TrackTable } from "../components/TrackTable";
-import { usePageTint } from "../components/usePageTint";
-import { trackTint } from "../color/pageTint";
 import { Link, useRoute } from "../router";
+import { ArtistStrip } from "../shelf/ArtistStrip";
+import { RecordRow } from "../shelf/RecordRow";
 import { usePlayback } from "../sync/usePlayback";
 
 const SEARCH_SOURCE: PlaySource = { kind: "search" };
 
-const TOP_RESULTS = 3;
-// Each section shows a small table of next-best results after the
-// hero strip. Five rows is the sweet spot: tall enough to be useful,
-// short enough that all three sections still fit on a typical
-// viewport (the goal is "everything visible at once").
-const REST_LIMIT = 5;
+const SONGS_SHOWN = 12;
 
 export function Search() {
   const { search } = useRoute();
   const query = new URLSearchParams(search).get("q")?.trim() ?? "";
-  const { playSingle, playList, playAlbum } = usePlayback();
+  const { playList } = usePlayback();
 
   const q = useQuery({
     queryKey: ["search", query],
@@ -52,8 +35,6 @@ export function Search() {
 
   // Canonical artist registry — used to hydrate the server's search
   // artists with albumCount and other fields the search response omits.
-  // Shared cache key with Artists/Home, so this is a no-op fetch when the
-  // user has already visited those pages.
   const knownArtistsQ = useQuery({
     queryKey: ["artists"],
     queryFn: listArtists,
@@ -80,21 +61,15 @@ export function Search() {
     };
   }, [q.data, knownArtistsQ.data]);
 
-  // Albums first: their art is more colourful than artist photos.
-  const palette = usePageTint(
-    [ranked?.albums[0], trackTint(ranked?.tracks[0]), ranked?.artists[0]],
-    q.isLoading,
-  );
-
   if (query.length === 0) {
     return (
-      <Layout breadcrumb="search" palette={palette}>
+      <Layout>
         <div className="section">
           <div className="section-head">
             <h2>search</h2>
           </div>
           <p className="lead">
-            type a query in the sidebar to search your library.
+            type in the box above to search records, artists and songs.
           </p>
         </div>
       </Layout>
@@ -107,11 +82,11 @@ export function Search() {
   const qParam = `?q=${encodeURIComponent(query)}`;
 
   return (
-    <Layout breadcrumb={`search · ${query}`} palette={palette}>
+    <Layout>
       <div className="section">
         <div className="section-head">
           <h2>search</h2>
-          {ranked && <span className="count tabular">{totalHits} hits</span>}
+          {ranked && <span className="count tabular">{totalHits} found</span>}
         </div>
         <p className="lead">
           results for <span className="font-mono">“{query}”</span>.
@@ -125,84 +100,36 @@ export function Search() {
         )}
       </div>
 
-      {ranked && (() => {
-        const artistsSection = ranked.artists.length > 0 && (
-          <SectionWithTop
-            heading="artists"
-            items={ranked.artists}
-            restLimit={REST_LIMIT}
-            seeAllHref={`/search/artists${qParam}`}
-            renderHero={(a) => <ArtistHeroCard key={a.id} artist={a} />}
-            renderRest={(rest) => <ArtistTable artists={rest} />}
-          />
-        );
-        const albumsSection = ranked.albums.length > 0 && (
-          <SectionWithTop
-            heading="albums"
-            items={ranked.albums}
-            restLimit={REST_LIMIT}
-            seeAllHref={`/search/albums${qParam}`}
-            renderHero={(a) => (
-              <AlbumHeroCard
-                key={a.id}
-                album={a}
-                onPlay={() => void playAlbum(a.id)}
-              />
-            )}
-            renderRest={(rest) => (
-              <AlbumTable
-                albums={rest}
-                onPlayAlbum={(a) => void playAlbum(a.id)}
-              />
-            )}
-          />
-        );
-        // Two-column wrap only when both buckets have content. Otherwise
-        // a single bucket flows full-width like a normal section so the
-        // page doesn't end up with a half-empty grid row.
-        if (artistsSection && albumsSection) {
-          return (
-            <div className="search-grid">
-              {artistsSection}
-              {albumsSection}
-            </div>
-          );
-        }
-        return (
-          <>
-            {artistsSection}
-            {albumsSection}
-          </>
-        );
-      })()}
-
+      {ranked && ranked.artists.length > 0 && (
+        <Section
+          heading="artists"
+          count={ranked.artists.length}
+          href={`/search/artists${qParam}`}
+        >
+          <ArtistStrip artists={ranked.artists} label="matching artists" />
+        </Section>
+      )}
+      {ranked && ranked.albums.length > 0 && (
+        <Section
+          heading="records"
+          count={ranked.albums.length}
+          href={`/search/albums${qParam}`}
+        >
+          <RecordRow albums={ranked.albums} label="matching records" />
+        </Section>
+      )}
       {ranked && ranked.tracks.length > 0 && (
-        <SectionWithTop
-          heading="tracks"
-          items={ranked.tracks}
-          restLimit={REST_LIMIT}
-          seeAllHref={`/search/tracks${qParam}`}
-          renderHero={(t) => (
-            <TrackHeroCard
-              key={t.id}
-              track={t}
-              onPlay={() => playSingle(t, SEARCH_SOURCE)}
-            />
-          )}
-          renderRest={(rest) => {
-            // TrackTable types `tracks` as mutable; the slice we pass in
-            // is read-only. Spread to a fresh array to satisfy the
-            // signature without changing TrackTable.
-            const arr = [...rest];
-            return (
-              <TrackTable
-                tracks={arr}
-                showAlbum
-                onPlay={(i) => playList(arr, i, SEARCH_SOURCE)}
-              />
-            );
-          }}
-        />
+        <Section
+          heading="songs"
+          count={ranked.tracks.length}
+          href={`/search/tracks${qParam}`}
+        >
+          <TrackTable
+            tracks={ranked.tracks.slice(0, SONGS_SHOWN)}
+            showAlbum
+            onPlay={(i) => playList(ranked.tracks, i, SEARCH_SOURCE)}
+          />
+        </Section>
       )}
 
       {ranked && totalHits === 0 && !q.isLoading && (
@@ -214,47 +141,27 @@ export function Search() {
   );
 }
 
-// One section with a "top results" hero strip plus a capped remainder
-// and a "see all" link when there's more behind the cap. Keeps the
-// three sections (artists / albums / tracks) consistent without
-// repeating the splitting + see-all logic at every call site.
-function SectionWithTop<T>({
+function Section({
   heading,
-  items,
-  renderHero,
-  renderRest,
-  restLimit,
-  seeAllHref,
+  count,
+  href,
+  children,
 }: {
   heading: string;
-  items: readonly T[];
-  renderHero: (item: T) => React.ReactNode;
-  renderRest: (items: readonly T[]) => React.ReactNode;
-  /** How many items to render after the hero strip. 0 = none. Items
-   *  beyond TOP_RESULTS + restLimit are reachable via seeAllHref. */
-  restLimit: number;
-  /** Destination for the "see all N →" link in the section head. Shown
-   *  only when items.length exceeds what the section displays. */
-  seeAllHref: string;
+  count: number;
+  /** The page listing every hit of this kind. */
+  href: string;
+  children: React.ReactNode;
 }) {
-  const top = items.slice(0, TOP_RESULTS);
-  const rest = items.slice(TOP_RESULTS, TOP_RESULTS + restLimit);
-  const visibleCount = top.length + rest.length;
-  const hasMore = items.length > visibleCount;
   return (
     <div className="section">
       <div className="section-head">
         <h2>{heading}</h2>
-        {hasMore ? (
-          <Link to={seeAllHref} className="section-more">
-            see all {items.length} →
-          </Link>
-        ) : (
-          <span className="count tabular">{items.length}</span>
-        )}
+        <Link to={href} className="section-more">
+          {count} found, see all
+        </Link>
       </div>
-      <div className="hero-strip">{top.map((item) => renderHero(item))}</div>
-      {rest.length > 0 && renderRest(rest)}
+      {children}
     </div>
   );
 }

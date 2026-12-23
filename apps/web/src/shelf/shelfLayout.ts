@@ -5,14 +5,24 @@
 import { familyOf } from "../color/inks";
 import type { Album } from "../api/types";
 import { splitEdition } from "../utils/albumTitle";
+import { genreFamily, OTHER_GENRE } from "./genres";
 
-export const SHELF_SORTS = ["colour", "year", "artist", "added", "singles"] as const;
+export const SHELF_SORTS = [
+  "colour",
+  "genre",
+  "artist",
+  "year",
+  "added",
+  "played",
+  "random",
+  "singles",
+] as const;
 export type ShelfSort = (typeof SHELF_SORTS)[number];
 
 export interface ShelfRecord {
   album: Album;
   title: string;
-  /** Jump target: a decade, an initial or a colour family. "" for none. */
+  /** Jump target: a decade, an initial, a genre or a colour family. "" for none. */
   section: string;
 }
 
@@ -42,41 +52,132 @@ export function spineWidth(album: Album): number {
   return Math.min(50, Math.max(19, 16 + minutes * 0.42));
 }
 
+interface SortContext {
+  /** Position of an album's ink in a colour-sorted shelf. */
+  inkOrder: (album: Album) => number;
+  /** Changes the order of the random shelf. */
+  seed?: number;
+}
+
+type Compare = (a: Album, b: Album) => number;
+type SortRule = {
+  compare: Compare;
+  section: (a: Album) => string;
+  /** Records that belong on this shelf at all. */
+  only?: (a: Album) => boolean;
+};
+
+const byYear: Compare = (a, b) => (a.year || 9999) - (b.year || 9999);
+const noSection = () => "";
+
+function sortRule(
+  sort: ShelfSort,
+  albums: readonly Album[],
+  { inkOrder, seed = 0 }: SortContext,
+): SortRule {
+  const byInk: Compare = (a, b) => inkOrder(a) - inkOrder(b) || byYear(a, b);
+  const colour = (a: Album) => familyOf(inkOrder(a));
+  switch (sort) {
+    case "colour":
+      return { compare: byInk, section: colour };
+    case "singles":
+      return { compare: byInk, section: colour, only: isSingle };
+    case "year":
+      return { compare: byYear, section: decade };
+    case "artist":
+      return {
+        compare: (a, b) =>
+          sortName(a).localeCompare(sortName(b)) || byYear(a, b),
+        section: initial,
+      };
+    case "added":
+      return { compare: () => 0, section: noSection };
+    case "played":
+      return {
+        compare: (a, b) => (b.playCount ?? 0) - (a.playCount ?? 0),
+        section: noSection,
+        only: (a) => (a.playCount ?? 0) > 0,
+      };
+    case "random":
+      return {
+        compare: (a, b) => hash(a.id, seed) - hash(b.id, seed),
+        section: noSection,
+      };
+    case "genre": {
+      const rank = genreRank(albums);
+      const family = (a: Album) => genreFamily(a.genre);
+      return {
+        compare: (a, b) =>
+          rank.get(family(a))! - rank.get(family(b))! ||
+          family(a).localeCompare(family(b)) ||
+          byInk(a, b),
+        section: family,
+      };
+    }
+  }
+}
+
 /** `albums` must arrive newest-first; "added" keeps that order. */
 export function sortShelf(
   albums: readonly Album[],
   sort: ShelfSort,
-  inkOrder: (album: Album) => number,
+  context: SortContext,
   query = "",
 ): ShelfRecord[] {
   const needle = fold(query.trim());
-  const picked = albums.filter((a) =>
-    needle
-      ? fold(`${a.name} ${a.artist ?? ""}`).includes(needle)
-      : isSingle(a) === (sort === "singles"),
+  const { compare, section, only = isAlbum } = sortRule(sort, albums, context);
+  return albums
+    .filter((a) =>
+      needle ? fold(`${a.name} ${a.artist ?? ""}`).includes(needle) : only(a),
+    )
+    .sort(compare)
+    .map((album) => ({ ...toRecord(album), section: section(album) }));
+}
+
+export function toRecord(album: Album): ShelfRecord {
+  return { album, title: splitEdition(album.name).title, section: "" };
+}
+
+/** One artist's records, singles included, oldest first. */
+export function discography(albums: readonly Album[]): ShelfRecord[] {
+  return [...albums].sort(byYear).map(toRecord);
+}
+
+const isAlbum = (a: Album) => !isSingle(a);
+
+/** Biggest genre first, whatever could not be placed last. */
+function genreRank(albums: readonly Album[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const a of albums) {
+    const family = genreFamily(a.genre);
+    counts.set(family, (counts.get(family) ?? 0) + 1);
+  }
+  return new Map(
+    [...counts].map(([f, n]) => [f, f === OTHER_GENRE ? 1 : -n]),
   );
-  const byYear = (a: Album, b: Album) => (a.year || 9999) - (b.year || 9999);
-  const byInk = (a: Album, b: Album) => inkOrder(a) - inkOrder(b) || byYear(a, b);
-  const compare = {
-    colour: byInk,
-    singles: byInk,
-    year: byYear,
-    artist: (a: Album, b: Album) =>
-      sortName(a).localeCompare(sortName(b)) || byYear(a, b),
-    added: () => 0,
-  }[sort];
-  const section = {
-    colour: (a: Album) => familyOf(inkOrder(a)),
-    singles: (a: Album) => familyOf(inkOrder(a)),
-    year: decade,
-    artist: initial,
-    added: () => "",
-  }[sort];
-  return [...picked].sort(compare).map((album) => ({
-    album,
-    title: splitEdition(album.name).title,
-    section: section(album),
-  }));
+}
+
+/** Small stable hash (FNV-1a), for a shuffle that survives re-renders. */
+function hash(id: string, seed: number): number {
+  let h = (2166136261 ^ seed) >>> 0;
+  for (let i = 0; i < id.length; i++) {
+    h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  }
+  h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/** A single row at natural width, for shelves that scroll sideways. */
+export function singleRow(records: readonly ShelfRecord[]): ShelfRow {
+  let x = 0;
+  return {
+    hasFace: true,
+    cells: records.map((record) => {
+      const cell = { record, x, width: spineWidth(record.album) };
+      x += cell.width;
+      return cell;
+    }),
+  };
 }
 
 /** Fill rows left to right. Every row but the last ends flush at `width`;
