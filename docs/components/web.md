@@ -2,7 +2,7 @@
 
 **Path:** `apps/web/`
 **Type:** Vite + React 19 single-page app, installable as a PWA
-**Test count:** 340 (Vitest, 35 files)
+**Test count:** 501 (Vitest, 56 files)
 
 The browser client — and, installed to a phone's home screen as a
 PWA, *the* mobile client (native mobile was retired; see
@@ -318,6 +318,27 @@ front of `audio.play()`; crucially the divergence-sync listeners
 (which submit `set_playing` on local `<audio>` pause/play) are guarded
 by the same flag, so a silenced remote never broadcasts its mute and
 pauses the actual speaker. No gateway or sync-protocol changes.
+
+## Record pages (`/shelf`, `/sleeve`)
+
+Two full-window pages with their own type and colours, next to the regular
+ones. `recordPages.ts` decides which routes they are; `styles/records.css`
+holds their styling.
+
+- **Shelf** (`pages/Shelf.tsx`, `shelf/`): every album as a spine, sorted by
+  colour, year, artist or date added; releases of one or two songs get their
+  own shelf. `shelfLayout.ts` is pure and packs rows to the exact page width.
+  Clicking a spine turns the record around, clicking the cover opens its sleeve.
+- **Sleeve** (`pages/Sleeve.tsx`): one album at full size. `/sleeve` follows
+  what is playing, `/sleeve/:id` shows a given album. When that album is the
+  playing one, its song becomes a band that is also the seek bar, and the
+  player bar is not rendered.
+- **Inks** (`color/inks.ts`, `color/inkStore.ts`): colours are read from a
+  small copy of each cover in the browser, snapped to one shared set, and kept
+  in `localStorage`. Until all covers are read the shelf keeps a fixed order.
+
+Volume is applied by `VolumeControl` when it mounts, so any page that drops the
+player bar has to render `PlayerTools` itself.
 
 ## Library ratings (like/dislike)
 

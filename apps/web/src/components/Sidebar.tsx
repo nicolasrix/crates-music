@@ -10,7 +10,7 @@
 // section shows its sub-items, which leaves room for the playlists; the
 // phone drawer shows them all, because it closes after every tap.
 
-import { Boxes, Disc3, Download, Heart, Home as HomeIcon, ListMusic, Radio, User, Search, Plus, SlidersHorizontal } from "lucide-react";
+import { Boxes, Disc, Disc3, Download, Heart, Home as HomeIcon, Library, ListMusic, Radio, User, Search, Plus, SlidersHorizontal } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { addTrackToPlaylist, createPlaylist, listPlaylists } from "../api/playlists";
@@ -45,6 +45,17 @@ const SECTION_SUBS = [
 
 const BROWSE: NavItem[] = [
   { to: "/", label: "home", icon: <HomeIcon size={18} strokeWidth={1.5} /> },
+  {
+    to: "/shelf",
+    label: "shelf",
+    icon: <Library size={18} strokeWidth={1.5} />,
+  },
+  {
+    to: "/sleeve",
+    label: "now playing",
+    icon: <Disc size={18} strokeWidth={1.5} />,
+    prefix: "/sleeve",
+  },
   {
     to: "/albums",
     label: "albums",

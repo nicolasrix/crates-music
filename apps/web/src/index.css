@@ -5,6 +5,7 @@
 @import "./styles/tokens.css";
 @import "./styles/components.css";
 @import "./styles/lyrics.css";
+@import "./styles/records.css";
 
 @tailwind base;
 @tailwind components;

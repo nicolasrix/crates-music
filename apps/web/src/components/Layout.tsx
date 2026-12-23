@@ -10,10 +10,33 @@
 // global) deliberately: route changes that remount Layout drop it back
 // to closed, and same-page navigations close it via Sidebar's onClose.
 
-import { ReactNode, useEffect, useState } from "react";
+import { Menu } from "lucide-react";
+import {
+  createContext,
+  ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { useArtworkOnMain, type Palette } from "./ArtworkPalette";
+
+const OpenNav = createContext<() => void>(() => {});
+
+/** Opens the navigation drawer from inside a `bare` page. */
+export function NavMenuButton() {
+  return (
+    <button
+      type="button"
+      className="nav-menu-button"
+      onClick={useContext(OpenNav)}
+      aria-label="open navigation"
+    >
+      <Menu size={24} strokeWidth={2} />
+    </button>
+  );
+}
 
 interface LayoutProps {
   children: ReactNode;
@@ -21,9 +44,12 @@ interface LayoutProps {
   /** When set, four CSS variables are written to <main> from this palette,
    *  driving the per-page artwork tint. Pass null on chrome-only pages. */
   palette?: Palette | null;
+  /** Full-window page: no top bar, and the sidebar is a drawer at every
+   *  width. The page places a <NavMenuButton/> itself. */
+  bare?: boolean;
 }
 
-export function Layout({ children, breadcrumb, palette }: LayoutProps) {
+export function Layout({ children, breadcrumb, palette, bare }: LayoutProps) {
   useArtworkOnMain(palette ?? null);
   const [navOpen, setNavOpen] = useState(false);
 
@@ -48,12 +74,16 @@ export function Layout({ children, breadcrumb, palette }: LayoutProps) {
         />
       )}
       <main>
-        <Topbar
-          breadcrumb={breadcrumb}
-          navOpen={navOpen}
-          onMenu={() => setNavOpen(true)}
-        />
-        {children}
+        {!bare && (
+          <Topbar
+            breadcrumb={breadcrumb}
+            navOpen={navOpen}
+            onMenu={() => setNavOpen(true)}
+          />
+        )}
+        <OpenNav.Provider value={() => setNavOpen(true)}>
+          {children}
+        </OpenNav.Provider>
       </main>
     </>
   );
