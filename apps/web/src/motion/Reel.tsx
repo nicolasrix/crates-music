@@ -3,18 +3,25 @@ import type { ReactNode } from "react";
 import { useGoingBack } from "./useGoingBack";
 import { useOutgoing } from "./useOutgoing";
 
+interface ReelProps {
+  id: string;
+  className?: string;
+  children: ReactNode;
+}
+
+/** A reel that turns with the queue: backwards for "previous". */
+export function SongReel(props: ReelProps) {
+  return <Reel {...props} back={useGoingBack()} />;
+}
+
 /** A window onto one item. The next one pushes the last one out, like the
  *  reel of a counter, so the two never overlap. */
 export function Reel({
   id,
+  back,
   className = "",
   children,
-}: {
-  id: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  const back = useGoingBack();
+}: ReelProps & { back: boolean }) {
   const gone = useOutgoing(id, children);
   return (
     <div className={`reel ${className} ${gone && back ? "is-back" : ""}`}>

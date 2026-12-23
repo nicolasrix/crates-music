@@ -87,7 +87,7 @@ function sortRule(
     case "artist":
       return {
         compare: (a, b) =>
-          sortName(a).localeCompare(sortName(b)) || byYear(a, b),
+          compareNames(sortName(a), sortName(b)) || byYear(a, b),
         section: initial,
       };
     case "added":
@@ -128,14 +128,14 @@ export function sortShelf(
   const { compare, section, only = isAlbum } = sortRule(sort, albums, context);
   return albums
     .filter((a) =>
-      needle ? fold(`${a.name} ${a.artist ?? ""}`).includes(needle) : only(a),
+      needle ? searchText(a).includes(needle) : only(a),
     )
     .sort(compare)
     .map((album) => ({ ...toRecord(album), section: section(album) }));
 }
 
 export function toRecord(album: Album): ShelfRecord {
-  return { album, title: splitEdition(album.name).title, section: "" };
+  return { album, title: titleOf(album), section: "" };
 }
 
 /** One artist's records, singles included, oldest first. */
@@ -241,9 +241,23 @@ function decade(a: Album): string {
   return a.year ? `${String(Math.floor(a.year / 10) * 10).slice(2)}s` : "?";
 }
 
-function sortName(a: Album): string {
-  return fold(a.artist ?? "").replace(/^the /, "") || "~";
+/** A text made from an album, worked out once: sorting asks for it thousands of
+ *  times, and the shelf is sorted again on every change. */
+function perAlbum(make: (a: Album) => string): (a: Album) => string {
+  const known = new WeakMap<Album, string>();
+  return (a) => {
+    const old = known.get(a);
+    if (old !== undefined) return old;
+    const text = make(a);
+    known.set(a, text);
+    return text;
+  };
 }
+
+const { compare: compareNames } = new Intl.Collator();
+const sortName = perAlbum((a) => fold(a.artist ?? "").replace(/^the /, "") || "~");
+const searchText = perAlbum((a) => fold(`${a.name} ${a.artist ?? ""}`));
+const titleOf = perAlbum((a) => splitEdition(a.name).title);
 
 function initial(a: Album): string {
   const first = sortName(a)[0]!.toUpperCase();

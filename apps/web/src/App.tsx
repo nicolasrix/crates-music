@@ -24,7 +24,6 @@ import { SearchBucket } from "./pages/SearchBucket";
 import { Shelf } from "./pages/Shelf";
 import { SignIn } from "./pages/SignIn";
 import { Sleeve } from "./pages/Sleeve";
-import { Station } from "./pages/Station";
 import { Tracks } from "./pages/Tracks";
 import { AutoplayProvider } from "./player/AutoplayContext";
 import { PlayModeProvider } from "./player/PlayModeContext";
@@ -154,7 +153,6 @@ function Routed({ path }: { path: string }) {
   if (path === "/queue") return <Queue />;
   if (path === "/liked") return <LikedSongs />;
   if (path === "/downloads") return <Downloads />;
-  if (path === "/station") return <Station />;
   // Settings shell — /settings and /settings/<panel>. Bare /settings renders
   // the default panel without redirecting (no history churn); an unknown
   // panel falls back to the default too.

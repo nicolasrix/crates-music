@@ -7,7 +7,6 @@ import { Image } from "lucide-react";
 
 import {
   chooseCover,
-  coverSideUrl,
   getCovers,
   type CoverChoice,
   type CoverReport,
@@ -16,6 +15,8 @@ import {
 import { Cover } from "../../components/Cover";
 import { useToast } from "../../toast/ToastContext";
 import { SettingsSection } from "../controls";
+import { withChoice } from "./coverChoices";
+import { CoverReview } from "./CoverReview";
 
 const QUERY_KEY = ["covers"] as const;
 
@@ -34,9 +35,19 @@ export function Report({ report }: { report: CoverReport }) {
   const qc = useQueryClient();
   const toast = useToast();
   const choose = useMutation({
+    mutationKey: QUERY_KEY,
     mutationFn: ({ id, use }: { id: string; use: CoverChoice }) => chooseCover(id, use),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEY }),
+    // Shown at once, so a quick series of choices doesn't wait for the network.
+    onMutate: async ({ id, use }) => {
+      await qc.cancelQueries({ queryKey: QUERY_KEY });
+      qc.setQueryData<CoverReport>(QUERY_KEY, (r) => r && withChoice(r, id, use));
+    },
     onError: (e) => toast(e.message, { variant: "error" }),
+    // Only after the last one: an earlier answer would undo the later ones.
+    onSettled: () =>
+      qc.isMutating({ mutationKey: QUERY_KEY }) === 1
+        ? qc.invalidateQueries({ queryKey: QUERY_KEY })
+        : undefined,
   });
 
   if (!report.enabled) {
@@ -59,14 +70,7 @@ export function Report({ report }: { report: CoverReport }) {
       <p className="text-fg-muted text-sm">{summary(report)}</p>
 
       {review.length > 0 && (
-        <section aria-labelledby="covers-review">
-          <h3 id="covers-review" className="cover-heading">same picture? ({review.length})</h3>
-          <ul className="cover-pairs">
-            {review.map((c) => (
-              <Pair key={c.album_id} cover={c} busy={busy === c.album_id} onPick={pick} />
-            ))}
-          </ul>
-        </section>
+        <CoverReview covers={review} all={report.covers} onPick={pick} />
       )}
 
       <Group title="replaced" covers={used} action="put mine back" use="current" busy={busy} onPick={pick} />
@@ -90,39 +94,8 @@ export function summary({ counts, covers }: CoverReport): string {
   return `${parts.join(", ")}. Your music files are not changed.`;
 }
 
-const px = ([w, h]: [number, number]) => `${w} × ${h}`;
-
 interface PickProps {
   onPick: (albumId: string, use: CoverChoice) => void;
-}
-
-function Pair({ cover: c, busy, onPick }: { cover: FoundCover; busy: boolean } & PickProps) {
-  return (
-    <li>
-      <div className="cover-pair">
-        <figure>
-          <img src={coverSideUrl(c.album_id, "current")} alt={`your cover of ${c.name}`} loading="lazy" />
-          <figcaption>yours, {px(c.current)}</figcaption>
-        </figure>
-        <figure>
-          <img src={coverSideUrl(c.album_id, "new")} alt={`cover found for ${c.name}`} loading="lazy" />
-          <figcaption>
-            {c.provider}, {px(c.new)}
-          </figcaption>
-        </figure>
-      </div>
-      <Names cover={c} />
-      <small>found as {c.title}</small>
-      <div className="cover-actions">
-        <button type="button" onClick={() => onPick(c.album_id, "new")} disabled={busy}>
-          use the sharper one
-        </button>
-        <button type="button" onClick={() => onPick(c.album_id, "current")} disabled={busy}>
-          keep mine
-        </button>
-      </div>
-    </li>
-  );
 }
 
 function Names({ cover }: { cover: FoundCover }) {

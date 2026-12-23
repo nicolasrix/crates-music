@@ -6,6 +6,7 @@
 import { AnchorHTMLAttributes, ReactNode, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
+import { changeShelf } from "./motion/changeShelf";
 import { travel } from "./motion/travel";
 
 const subscribers = new Set<() => void>();
@@ -50,11 +51,16 @@ function onPop(e: PopStateEvent) {
 }
 
 function changePage(from: string, origin?: Element | null) {
-  if (from.split("?")[0] === location.pathname) {
+  const samePage = from.split("?")[0] === location.pathname;
+  if (samePage && location.pathname !== "/") {
     notify();
     return;
   }
   held = from;
+  if (samePage) {
+    changeShelf(() => flushSync(notify));
+    return;
+  }
   travel({
     from,
     to: location.pathname,

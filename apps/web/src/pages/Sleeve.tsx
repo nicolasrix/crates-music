@@ -18,8 +18,9 @@ import { RecordNav } from "../components/RecordNav";
 import { coverMark } from "../motion/coverMark";
 import { preload } from "../motion/preload";
 import { arrivedWith } from "../motion/travel";
+import { useCoverSwipe } from "../shelf/useCoverSwipe";
 import { useHeldRecord } from "../motion/useHeldRecord";
-import { AutoplayButton, PlayerTools, ShuffleButton } from "../player/PlayerBar";
+import { AutoplayButton, PlayerTools, RepeatButton, ShuffleButton } from "../player/PlayerBar";
 import { usePlayer } from "../player/PlayerContext";
 import { Link } from "../router";
 import { artistPath } from "../recordPages";
@@ -81,19 +82,29 @@ interface RecordProps {
   /** The playing song, when it is on this record. */
   playing: Track | null;
   upcoming: readonly UpcomingAlbum[];
+  /** The page follows the queue, so a swipe can change the song. */
+  follows?: boolean;
 }
 
 function PlayingRecord({ id, playing, upcoming }: RecordProps) {
   const { queue, now_playing_index } = useSync().state.playback;
   const index = now_playing_index ?? 0;
+  const total = queue.items.length;
   const live = useMemo(
-    () => ({ id, playing, upcoming, index }),
-    [id, playing, upcoming, index],
+    () => ({ id, playing, upcoming, index, total }),
+    [id, playing, upcoming, index, total],
   );
   // The queue moves a moment before the player does.
   const ready = queue.items[index]?.track_id === playing?.id;
   const { id: shown, ...page } = useHeldRecord(live, ready);
-  return <Record id={shown} playing={page.playing} upcoming={page.upcoming} />;
+  return (
+    <Record
+      id={shown}
+      playing={page.playing}
+      upcoming={page.upcoming}
+      follows
+    />
+  );
 }
 
 function useUpcoming(): UpcomingAlbum[] {
@@ -106,7 +117,7 @@ function useUpcoming(): UpcomingAlbum[] {
   );
 }
 
-function Record({ id, playing, upcoming }: RecordProps) {
+function Record({ id, playing, upcoming, follows = false }: RecordProps) {
   const q = useQuery(albumQuery(id));
   const { playList } = usePlayback();
   const phone = useMediaQuery(PHONE);
@@ -140,20 +151,30 @@ function Record({ id, playing, upcoming }: RecordProps) {
   // The band makes room for itself only on a page that was already open.
   const [cameWithBand] = useState(playing !== null);
   const start = (i: number) => playList(tracks, i, { kind: "album", id });
+  const coverRef = useRef<HTMLDivElement>(null);
+  const swipes = phone && follows;
+  const { before, after } = useCoverSwipe(coverRef, swipes);
   const band = playing && <PlayingBand key={id} track={playing} />;
 
   return (
     <div className="record" ref={rootRef} style={recordStyle(ink, title)}>
       <div className="record-top">
-        <div className="record-cover" {...coverMark("albums", album)}>
-          <Cover
-            key={id}
-            coverArt={album.coverArt}
-            seed={album.name}
-            size={COVER_PX}
-            alt={album.name && `cover of ${album.name}`}
-            loading="eager"
-          />
+        <div
+          className={swipes ? "record-cover is-swiped" : "record-cover"}
+          ref={coverRef}
+          {...coverMark("albums", album)}
+        >
+          <div className="cover-strip" key={id}>
+            <Cover
+              coverArt={album.coverArt}
+              seed={album.name}
+              size={COVER_PX}
+              alt={album.name && `cover of ${album.name}`}
+              loading="eager"
+            />
+            {swipes && before && <Beside track={before} side="before" />}
+            {swipes && after && <Beside track={after} side="after" />}
+          </div>
         </div>
         <div className="record-side">
           <RecordNav />
@@ -172,6 +193,7 @@ function Record({ id, playing, upcoming }: RecordProps) {
             {playing ? (
               <>
                 <ShuffleButton />
+                <RepeatButton />
                 <AutoplayButton />
                 <PlayerTools trackId={playing.id} />
               </>
@@ -211,6 +233,21 @@ function Record({ id, playing, upcoming }: RecordProps) {
       <UpNext upcoming={upcoming} />
       {q.data && <Similar album={album} tracks={tracks} />}
       {phone && band && <div className="record-dock">{band}</div>}
+    </div>
+  );
+}
+
+/** The cover of the song before or after, just out of sight. */
+function Beside({ track, side }: { track: Track; side: "before" | "after" }) {
+  return (
+    <div className={`cover-${side}`} aria-hidden>
+      <Cover
+        coverArt={track.coverArt}
+        seed={track.album ?? track.title}
+        size={COVER_PX}
+        alt=""
+        loading="eager"
+      />
     </div>
   );
 }

@@ -7,6 +7,8 @@ import { facePlacement, type ShelfRow } from "../shelf/shelfLayout";
 
 export interface Place {
   x: number;
+  /** When fully open. */
+  width: number;
   /** How far a cover is turned towards you, 0 to 1. */
   open: number;
   /** For covers: the spine they belong to, and its width. */
@@ -30,13 +32,14 @@ export function rowPlaces(
     const x = cell.x + (at >= 0 && i > at ? after : before);
     const id = cell.record?.album.id;
     if (!id) {
-      places.set(`divider:${cell.divider}`, { x, open: 1 });
+      places.set(`divider:${cell.divider}`, { x, width: cell.width, open: 1 });
       return;
     }
-    places.set(spineKey(id), { x, open: 1 });
+    places.set(spineKey(id), { x, width: cell.width, open: 1 });
     if (i === at || leaving.includes(id)) {
       places.set(faceKey(id), {
         x: x + cell.width,
+        width: size.faceSize,
         open: i === at ? 1 : 0,
         spine: { key: spineKey(id), width: cell.width },
       });
@@ -55,6 +58,17 @@ export function between(from: Places, to: Places, progress: number): Places {
       const mix = (p: number, q: number) => p + (q - p) * progress;
       return [key, { ...end, x: mix(a.x, end.x), open: mix(a.open, end.open) }];
     }),
+  );
+}
+
+/** Whether two arrangements look the same. */
+export function samePlaces(a: Places, b: Places): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([key, p]) => {
+      const q = b.get(key);
+      return q && q.x === p.x && q.width === p.width && q.open === p.open;
+    })
   );
 }
 

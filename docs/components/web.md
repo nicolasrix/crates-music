@@ -77,14 +77,9 @@ Pages today (`apps/web/src/pages/`):
 - `Search`, `SearchBucket`, `searchRanking.ts`, `listMode.ts` —
   search with bucketed top-results re-ranking.
 - `Playlist` — playlist view + management.
-- `Queue` — current play queue with reorder / remove.
-- `Station` — natural-language "playlist for a prompt." Posts to
-  `/v1/recommend/station`, hydrates the returned track ids, plays
-  them through the shared `PlayerContext`. State machine is a
-  discriminated union (`idle`/`loading`/`ready`/`empty`/
-  `unavailable`/`error`); results are deliberately not cached via
-  TanStack Query (a stale "sunny afternoon" from yesterday would
-  hide newly-ingested tracks).
+- `Queue` — what plays next, as records lying flat in their cover inks.
+  Drag the handle to reorder; on a phone, swipe a row left to remove it
+  or right to play it next.
 - `LikedSongs` (`/liked`) — liked tracks/albums/artists, with
   bulk-cache-into-the-auto-budget buttons.
 - `Downloads` (`/downloads`) — offline cache stats, pinned list,
@@ -210,9 +205,13 @@ through `NODE_EXTRA_CA_CERTS` setup.
   ratings](#library-ratings-likedislike)). Clicks POST to
   `/v1/recommend/feedback` with the active recommend session id and
   re-render with the returned `(up, down)` counts. Clicking an
-  already-active thumb clears the vote. Hidden unless the current track
-  was pushed by the autoplay refill (rating a self-picked track would
-  feed misleading recommender signal).
+  already-active thumb clears the vote. Shown only when the queue item's
+  `source` is `autoplay` or `smart_shuffle` (rating a self-picked track
+  would feed misleading recommender signal). Votes are remembered per
+  listening session in `localStorage` (`player/votes.ts`).
+- **Repeat** (`player/repeat.ts`): off, whole queue, or this song. Kept per
+  device; the device that plays the sound decides what follows. While it is
+  on, autoplay adds nothing, or the queue would never come round.
 - The `playback.start` RUM mark (measured from `src` set → first
   `playing` event — the user-perceived latency, not `loadedmetadata`
   which fires too early).

@@ -6,17 +6,12 @@ vi.hoisted(() => {
   vi.stubGlobal("location", { origin: "http://localhost" });
 });
 
-const recommended = vi.hoisted(() => new Set<string>());
+const item = vi.hoisted(() => ({ item_id: "q1", source: { kind: "album" } }));
 
-vi.mock("./AutoplayContext", () => ({
-  useAutoplay: () => ({
-    isRecommendation: (id: string | undefined) => !!id && recommended.has(id),
-  }),
-}));
 vi.mock("../sync/SyncContext", () => ({
   useSync: () => ({
     state: {
-      playback: { now_playing_index: 0, queue: { items: [{ item_id: "q1" }] } },
+      playback: { now_playing_index: 0, queue: { items: [item] } },
     },
   }),
 }));
@@ -35,12 +30,12 @@ const render = () =>
 
 describe("RecommendationFeedback", () => {
   it("is absent for a song the user picked", () => {
-    recommended.clear();
+    item.source.kind = "album";
     expect(render()).toBe("");
   });
 
-  it("offers both votes for a recommended song", () => {
-    recommended.add("q1");
+  it.each(["autoplay", "smart_shuffle"])("offers both votes for a song from %s", (kind) => {
+    item.source.kind = kind;
     const html = render();
     expect(html).toContain('aria-label="good recommendation"');
     expect(html).toContain('aria-label="poor recommendation"');

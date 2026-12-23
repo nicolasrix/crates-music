@@ -50,6 +50,7 @@ import {
 } from "react";
 import { startStationFromAny, startWeightedStation } from "../api/recommend";
 import { useSync } from "../sync/SyncContext";
+import { isRecommended } from "../sync/queueSources";
 import type { PlaySource } from "../sync/types";
 import { isUnderdelivery, needsRearm, planRefill } from "./autoplayRefill";
 import { buildAutoplaySeeds } from "./autoplaySeeds";
@@ -58,6 +59,7 @@ import {
   loadAutoplaySettings,
   saveAutoplaySettings,
 } from "./autoplaySettings";
+import { useRepeat } from "./repeat";
 
 // Threshold the queue refill targets. The server applies the artist
 // cap + dedup, so we ask for exactly `need` candidates per refill
@@ -84,18 +86,6 @@ const UNDERDELIVERY_COOLDOWN_MS = 30_000;
 interface AutoplayCtx {
   autoplay: boolean;
   setAutoplay: (v: boolean) => void;
-  /** True when the given queue item was pushed by the autoplay refill
-   *  (i.e. came from the recommender). User-picked tracks return false.
-   *  Provenance lives only in memory: a page reload resets it, which
-   *  is fine — recommendation feedback is moment-in-time signal, and
-   *  conflating "I added this manually" with "it came from a rec" is
-   *  worse than the buttons going dim after a reload. */
-  isRecommendation: (itemId: string | undefined) => boolean;
-  /** Record queue items as recommender output. Used by smart shuffle,
-   *  which mixes recommendations into a context rather than appending
-   *  them — same provenance, different placement, so the feedback
-   *  buttons must light up for both. */
-  markRecommendations: (itemIds: readonly string[]) => void;
   /** Tethered-drift tuning (leash radius/strength, frontier, MMR λ).
    *  Read by the refill effect and edited from the Settings page. */
   settings: AutoplaySettings;
@@ -177,27 +167,11 @@ export function AutoplayProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Provenance set: item_ids that the refill effect has pushed. The
-  // member check is the "is this a recommendation?" query.
-  //
-  // We never explicitly remove ids from this set — when a queue item
-  // is dropped (clear, remove op, etc.), its id is simply garbage
-  // from then on; the lookup against the set is point-in-time-correct
-  // and bounded by the queue length anyway. Leaking a few thousand
-  // strings over a long session is cheaper than tracking removals
-  // through the sync layer.
-  const recommendedIdsRef = useRef<Set<string>>(new Set());
-  const isRecommendation = useCallback(
-    (itemId: string | undefined) =>
-      itemId !== undefined && recommendedIdsRef.current.has(itemId),
-    [],
-  );
-  const markRecommendations = useCallback((itemIds: readonly string[]) => {
-    for (const id of itemIds) recommendedIdsRef.current.add(id);
-  }, []);
+  const repeat = useRepeat();
 
   useEffect(() => {
-    if (!autoplay) return;
+    // A queue that keeps growing would never come round again.
+    if (!autoplay || repeat !== "off") return;
     if (now_playing_index === null) return;
     const items = queue.items;
     if (items.length === 0) return;
@@ -215,7 +189,7 @@ export function AutoplayProvider({ children }: { children: ReactNode }) {
       items,
       nowPlayingIndex: now_playing_index,
       sessionAnchor: session_anchor,
-      recommendedItemIds: recommendedIdsRef.current,
+      recommendedItemIds: new Set(items.filter(isRecommended).map((it) => it.item_id)),
       frontier: {
         weight: settings.frontierWeight,
         decay: settings.frontierDecay,
@@ -281,8 +255,7 @@ export function AutoplayProvider({ children }: { children: ReactNode }) {
         // Synchronous: every push lands before React can re-render, so
         // the batch is all-or-nothing from any observer's point of view.
         for (const t of plan.push) {
-          const newItemId = pushTrack(t, AUTOPLAY_SOURCE);
-          recommendedIdsRef.current.add(newItemId);
+          pushTrack(t, AUTOPLAY_SOURCE);
         }
       } catch (err) {
         // Not fatal — recommender unavailable, no embedded seed, etc.
@@ -313,6 +286,7 @@ export function AutoplayProvider({ children }: { children: ReactNode }) {
     })();
   }, [
     autoplay,
+    repeat,
     queue.items,
     now_playing_index,
     session_anchor,
@@ -326,8 +300,6 @@ export function AutoplayProvider({ children }: { children: ReactNode }) {
       value={{
         autoplay,
         setAutoplay,
-        isRecommendation,
-        markRecommendations,
         settings,
         setSettings,
       }}

@@ -35,6 +35,19 @@ export function arrivedWith(mark: string) {
   return luggage?.mark === mark ? luggage : null;
 }
 
+/** What a finger had already moved when it let go; used up by the next change. */
+let hand: { shift: number } | { pulled: true } | null = null;
+
+/** The cover was swiped this far, in pixels. */
+export function swipedFrom(shift: number) {
+  hand = { shift };
+}
+
+/** The player bar was pulled up and is the top of the coming page. */
+export function pulledUp() {
+  hand = { pulled: true };
+}
+
 export const isTravelling = () => current !== null;
 
 const isRecordPage = (path: string) =>
@@ -86,7 +99,9 @@ export function changeRecord({
   back: boolean;
   update: () => void;
 }) {
-  if (back) {
+  if (hand && "shift" in hand) {
+    run(back ? "leave" : "arrive", null, update, true);
+  } else if (back) {
     const cover = shownRecordCover();
     run(cover ? "close" : "leave", cover, update, true);
   } else {
@@ -106,6 +121,8 @@ function run(
   update: () => void,
   inQueue = false,
 ) {
+  const held = hand;
+  hand = null;
   if (!document.startViewTransition || document.hidden || reducedMotion()) {
     update();
     return;
@@ -115,7 +132,13 @@ function run(
   if (wall) {
     root.style.setProperty("--behind", getComputedStyle(wall).backgroundColor);
   }
-  const closing = kind === "close" || kind === "fall" || kind === "leave";
+  const swiped = held && "shift" in held ? held.shift : null;
+  const bar =
+    held && "pulled" in held
+      ? document.querySelector(".player")?.getBoundingClientRect()
+      : undefined;
+  const closing =
+    swiped === null && (kind === "close" || kind === "fall" || kind === "leave");
   const oldSheet = document.querySelector<HTMLElement>(".record");
   const startBox = start?.getBoundingClientRect();
   const sheetBox = oldSheet?.getBoundingClientRect();
@@ -132,8 +155,13 @@ function run(
       .forEach((el, i) => name(el, `icon-${i}`, "icon"));
   }
   if (closing && oldSheet) nameSheet(oldSheet, inQueue);
-  if (inQueue) nameStrip();
-  root.dataset.travel = kind;
+  if (swiped !== null) {
+    const cover = oldSheet?.querySelector<HTMLElement>(".cover-strip > :first-child");
+    if (cover) name(cover, "cover");
+    if (oldSheet) name(oldSheet, "sheet");
+  } else if (inQueue) nameStrip();
+  root.dataset.travel = swiped === null ? kind : "swipe";
+  root.toggleAttribute("data-pulled", bar !== undefined);
   root.toggleAttribute("data-in-queue", inQueue);
 
   let clip: { of: "old" | "new"; from: string; to: string } | null = null;
@@ -142,6 +170,12 @@ function run(
     clearNames();
     update();
     const newSheet = document.querySelector<HTMLElement>(".record");
+    if (swiped !== null) {
+      const cover = newSheet?.querySelector<HTMLElement>(".cover-strip > :first-child");
+      if (cover) name(cover, "cover");
+      if (newSheet) name(newSheet, "sheet");
+      return;
+    }
     if (inQueue) {
       nameStrip();
       stripShift = shiftBetween(oldStrip, stripTiles());
@@ -174,10 +208,12 @@ function run(
     }
     if (startBox) {
       const box = newSheet.getBoundingClientRect();
-      clip = { of: "new", from: inset(box, startBox), to: inset(box) };
+      const hole = bar
+        ? new DOMRect(bar.x, bar.y, bar.width, innerHeight - bar.y)
+        : startBox;
+      clip = { of: "new", from: inset(box, hole), to: inset(box) };
     }
   });
-  current = mine;
   mine.ready.then(
     () => {
       const move = (part: string, frames: PropertyIndexedKeyframes, delay = 0) =>
@@ -188,6 +224,19 @@ function run(
           fill: "both",
           pseudoElement: `::view-transition-${part}`,
         });
+      if (swiped !== null) {
+        // The covers go on from where the finger left them, the pages from the
+        // edge; all of them arrive together.
+        const width = sheetBox?.width ?? innerWidth;
+        const way = kind === "leave" ? 1 : -1;
+        const by = (px: number) => `translateX(${px}px)`;
+        // Both covers are drawn in the group of the new one.
+        move("old(cover)", { transform: [by(swiped), by(way * width)] });
+        move("new(cover)", { transform: [by(swiped - way * width), by(0)] });
+        move("old(sheet)", { transform: [by(0), by(way * width)] });
+        move("new(sheet)", { transform: [by(-way * width), by(0)] });
+        return;
+      }
       const delay = root.dataset.travel === "close" ? CLOSE_DELAY_MS : 0;
       if (clip) {
         move(`${clip.of}(sheet)`, { clipPath: [clip.from, clip.to] }, delay);
@@ -201,12 +250,20 @@ function run(
     // Rejects when skipped, e.g. by the next one.
     () => {},
   );
+  follow(mine);
+}
+
+/** Cleans up after a transition, unless another one has taken over by then. */
+export function follow(mine: ViewTransition) {
+  current = mine;
   const done = () => {
     if (current !== mine) return;
     current = null;
     clearNames();
+    const root = document.documentElement;
     delete root.dataset.travel;
     root.removeAttribute("data-in-queue");
+    root.removeAttribute("data-pulled");
   };
   mine.finished.then(done, done);
 }
@@ -245,7 +302,7 @@ function inset(sheet: DOMRect, hole?: DOMRect): string {
   return `inset(${sides.map((px) => `${px}px`).join(" ")})`;
 }
 
-function name(el: HTMLElement, as: string, kind?: string) {
+export function name(el: HTMLElement, as: string, kind?: string) {
   el.style.setProperty("view-transition-name", as);
   if (kind) el.style.setProperty("view-transition-class", kind);
   // Off-screen rows are not drawn, and undrawn things cannot travel.
@@ -277,7 +334,7 @@ function nameStrip() {
   if (strip) name(strip, "strip");
 }
 
-function clearNames() {
+export function clearNames() {
   for (const el of named) {
     el.style.removeProperty("view-transition-name");
     el.style.removeProperty("view-transition-class");

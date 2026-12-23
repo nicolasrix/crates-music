@@ -38,6 +38,8 @@ interface Props {
   inkOf: (album: Album) => CoverInk;
   onFace: (albumId: string) => void;
   onPlay: (albumId: string) => void;
+  /** The row is new on a page that was already open. */
+  arriving?: boolean;
 }
 
 const faceUrl = (a: Album) => coverArtUrl(a.coverArt, FACE_PX, a.name);
@@ -50,6 +52,7 @@ export const ShelfRow = memo(function ShelfRow({
   inkOf,
   onFace,
   onPlay,
+  arriving = false,
 }: Props) {
   // Records that faced out a moment ago and are still turning back.
   const [turn, setTurn] = useState<{ facing: string | null; leaving: string[] }>(
@@ -67,7 +70,7 @@ export const ShelfRow = memo(function ShelfRow({
     [row, facing, leaving, width, height],
   );
   const ref = useRef<HTMLDivElement>(null);
-  useRowMotion(ref, row, places, () =>
+  useRowMotion(ref, row, places, arriving, () =>
     setTurn((t) => (t.leaving.length > 0 ? { ...t, leaving: [] } : t)),
   );
 
@@ -124,6 +127,7 @@ export const ShelfRow = memo(function ShelfRow({
               {
                 ...box,
                 "--spine": `${cell.width}px`,
+                "--type": `${typeSize(cell.width)}px`,
                 background: ink.ground,
                 color: readableOn(ink.ground),
               } as CSSProperties
@@ -165,6 +169,11 @@ export const ShelfRow = memo(function ShelfRow({
     </div>
   );
 });
+
+/** Whole pixels: the browser has to prepare the letters for every size anew,
+ *  which is most of the work in drawing a shelf. */
+const typeSize = (spine: number) =>
+  Math.round(Math.min(27, Math.max(15, spine * 0.62)));
 
 /** Long names (genres) shrink until they fit the height of the shelf. */
 function dividerSize(text: string, height: number): number {

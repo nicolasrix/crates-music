@@ -225,8 +225,8 @@ capture different things:
   tokenizer into the CLaMP 3 text encoder, landing in the **same
   768-dim joint space** as audio. So natural-language queries ("sunny
   afternoon", "late night drive") work via the same index. **Live;**
-  text queries land via `GET /v1/recommend/station?text=...&n=...` and
-  the web app's `/station` page. Embedding dim is a per-backend
+  text queries land via `GET /v1/recommend/station?text=...&n=...`,
+  which the CLI's `station` command uses. Embedding dim is a per-backend
   property (CLaMP 3 768, CLAP 512); the gateway's
   `[recommend].embedding_dim` must match the running embedder.
 - **Behavioural embeddings** (track2vec on listening sessions) —
