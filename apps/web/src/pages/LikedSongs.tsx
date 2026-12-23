@@ -15,6 +15,8 @@ import { AlbumCard } from "../components/AlbumCard";
 import { ArtistCard } from "../components/ArtistCard";
 import { Layout } from "../components/Layout";
 import { TrackTable } from "../components/TrackTable";
+import { usePageTint } from "../components/usePageTint";
+import { trackTint } from "../color/pageTint";
 import { usePlayback } from "../sync/usePlayback";
 import type { Album, Artist, Track } from "../api/types";
 
@@ -51,11 +53,15 @@ export function LikedSongs() {
   const tracks: Track[] = q.data?.tracks ?? [];
   const albums: Album[] = q.data?.albums ?? [];
   const artists: Artist[] = q.data?.artists ?? [];
+  const palette = usePageTint(
+    [trackTint(tracks[0]), albums[0], artists[0]],
+    q.isLoading,
+  );
   const empty =
     !q.isLoading && tracks.length === 0 && albums.length === 0 && artists.length === 0;
 
   return (
-    <Layout breadcrumb="liked">
+    <Layout breadcrumb="liked" palette={palette}>
       <div className="section">
         <div className="section-head">
           <h2>liked songs</h2>
