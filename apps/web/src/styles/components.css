@@ -1281,16 +1281,6 @@ button.cover-thumb:focus-visible .thumb-play {
   opacity: 0.5;
   cursor: default;
 }
-/* Locked state — the current queue item is user-picked, not a
- * recommendation. Dim the whole pill so the affordance reads as
- * "available but not applicable right now," matching the disabled-
- * button visual language used elsewhere (Repeat button etc.). */
-.rec-feedback.is-locked {
-  opacity: 0.45;
-}
-.rec-feedback.is-locked .rec-feedback__btn {
-  cursor: not-allowed;
-}
 /* Active states intentionally use distinct colors per direction so the
  * cast vote is immediately legible at a glance — green for "good fit",
  * red-ish for "poor fit". Falls back to --accent when those vars aren't
@@ -1537,6 +1527,10 @@ button.cover-thumb:focus-visible .thumb-play {
 .nav-subs {
   display: flex;
   flex-direction: column;
+}
+/* Desktop only — see the header comment in Sidebar.tsx. */
+@media (min-width: 769px) {
+  .nav-subs.is-collapsed { display: none; }
 }
 .nav-item.is-sub {
   padding-left: 38px;
@@ -1993,9 +1987,9 @@ a.search-hero-title:hover {
 }
 
 /* --- Smaller desktops: the player's side cells can't both match its
-   560px transport, so the title keeps a floor and the transport gives. */
+   560px transport, so the title and the transport share what's left. */
 @media (max-width: 1500px) {
-  .player { grid-template-columns: minmax(200px, 1fr) minmax(0, 560px) auto; }
+  .player { grid-template-columns: minmax(200px, 1fr) minmax(0, 1.6fr) auto; }
   .transport-col { min-width: 0; }
 }
 @media (max-width: 1150px) {

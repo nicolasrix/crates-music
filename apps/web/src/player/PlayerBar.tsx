@@ -358,61 +358,56 @@ function Scrubber() {
 // tooltip so it remains visible without hover, since hover-only
 // affordances are easy to miss in a persistent player.
 //
-// Gating: locked unless the current queue item was pushed by the
-// autoplay refill (AutoplayContext.isRecommendation). A user-picked
-// track isn't a recommendation, so rating it would feed misleading
-// signal to the recommender. The disabled state shows the pill so
-// the user still sees the affordance exists; the tooltip explains
-// why it's inactive.
-function RecommendationFeedback({ trackId }: { trackId: string }) {
+// Only shown when the current queue item was pushed by the autoplay
+// refill (AutoplayContext.isRecommendation). A user-picked track isn't
+// a recommendation, so rating it would feed misleading signal to the
+// recommender, and the song title can use the space.
+export function RecommendationFeedback({ trackId }: { trackId: string }) {
   const { vote, pending, cast } = useRecommendationFeedback(trackId);
   const { state } = useSync();
   const { isRecommendation } = useAutoplay();
   const idx = state.playback.now_playing_index;
   const currentItemId =
     idx !== null ? state.playback.queue.items[idx]?.item_id : undefined;
-  const isRec = isRecommendation(currentItemId);
+  if (!isRecommendation(currentItemId)) return null;
 
-  const lockedTitle =
-    "you picked this track yourself — only recommended tracks can be rated";
   return (
     <div
-      className={`rec-feedback ${isRec ? "" : "is-locked"}`}
+      className="rec-feedback"
       role="group"
       aria-label="rate this recommendation"
-      title={isRec ? undefined : lockedTitle}
     >
       <span className="rec-feedback__label" aria-hidden="true">
         rate rec
       </span>
       <button
         type="button"
-        className={`rec-feedback__btn up ${vote === "up" && isRec ? "is-active" : ""}`}
+        className={`rec-feedback__btn up ${vote === "up" ? "is-active" : ""}`}
         aria-label="good recommendation"
-        aria-pressed={vote === "up" && isRec}
-        title={isRec ? "good recommendation" : lockedTitle}
-        disabled={pending || !isRec}
+        aria-pressed={vote === "up"}
+        title="good recommendation"
+        disabled={pending}
         onClick={() => cast("up")}
       >
         <ThumbsUp
           size={14}
           strokeWidth={1.75}
-          fill={vote === "up" && isRec ? "currentColor" : "none"}
+          fill={vote === "up" ? "currentColor" : "none"}
         />
       </button>
       <button
         type="button"
-        className={`rec-feedback__btn down ${vote === "down" && isRec ? "is-active" : ""}`}
+        className={`rec-feedback__btn down ${vote === "down" ? "is-active" : ""}`}
         aria-label="poor recommendation"
-        aria-pressed={vote === "down" && isRec}
-        title={isRec ? "poor recommendation" : lockedTitle}
-        disabled={pending || !isRec}
+        aria-pressed={vote === "down"}
+        title="poor recommendation"
+        disabled={pending}
         onClick={() => cast("down")}
       >
         <ThumbsDown
           size={14}
           strokeWidth={1.75}
-          fill={vote === "down" && isRec ? "currentColor" : "none"}
+          fill={vote === "down" ? "currentColor" : "none"}
         />
       </button>
     </div>
