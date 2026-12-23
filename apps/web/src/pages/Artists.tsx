@@ -28,7 +28,7 @@ function ArtistsAlphabetical() {
     <Layout breadcrumb={`artists · ${MODE_LABEL.all}`}>
       <div className="section">
         <div className="section-head">
-          <h2>{MODE_LABEL.all}</h2>
+          <h2>{MODE_LABEL.all} artists</h2>
           {q.data && (
             <span className="count tabular">{q.data.length} total</span>
           )}
@@ -76,7 +76,7 @@ function ArtistsDerived({ mode }: { mode: Exclude<ListMode, "all"> }) {
     <Layout breadcrumb={`artists · ${MODE_LABEL[mode]}`}>
       <div className="section">
         <div className="section-head">
-          <h2>{MODE_LABEL[mode]}</h2>
+          <h2>{MODE_LABEL[mode]} artists</h2>
           {derived.length > 0 && (
             <span className="count tabular">{derived.length}</span>
           )}

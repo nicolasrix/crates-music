@@ -31,7 +31,7 @@ export function Albums({ mode = "all" }: { mode?: ListMode }) {
     <Layout breadcrumb={`albums · ${MODE_LABEL[mode]}`}>
       <div className="section">
         <div className="section-head">
-          <h2>{MODE_LABEL[mode]}</h2>
+          <h2>{MODE_LABEL[mode]} albums</h2>
           {q.data && (
             <span className="count tabular">
               {mode === "all"
