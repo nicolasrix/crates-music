@@ -1,4 +1,5 @@
-// Home — three "recently added" rails: albums, artists, tracks.
+// Home — the newest album as a banner that tints the page, then three
+// "recently added" rails: albums, artists, tracks.
 //
 // Subsonic gives us "recently added albums" directly via type=newest. There's
 // no first-class recently-added-artists endpoint, so we derive it from the
@@ -7,9 +8,16 @@
 // is the right reading of "recently added artists" in a single-user library.
 
 import { useQuery } from "@tanstack/react-query";
-import { listAlbums, listArtists, listRecentTracks } from "../api/client";
+import {
+  coverArtUrl,
+  listAlbums,
+  listArtists,
+  listRecentTracks,
+} from "../api/client";
 import { AlbumCard } from "../components/AlbumCard";
 import { ArtistCard } from "../components/ArtistCard";
+import { useCoverPalette } from "../components/ArtworkPalette";
+import { HomeHero, HomeHeroPlaceholder } from "../components/HomeHero";
 import { Layout } from "../components/Layout";
 import { Link } from "../router";
 import { TrackTable } from "../components/TrackTable";
@@ -48,8 +56,22 @@ export function Home() {
   const albums = albumsQ.data ?? [];
   const recentArtists = deriveRecentArtists(albums, artistsQ.data ?? [], ARTISTS_N);
 
+  // The banner takes the newest album; the rail carries on from the next one.
+  const [featured, ...moreAlbums] = albums;
+  const cover = coverArtUrl(featured?.coverArt, 600, featured?.name);
+  const palette = useCoverPalette(cover);
+
   return (
-    <Layout breadcrumb="home">
+    <Layout breadcrumb="home" palette={palette}>
+      {albumsQ.isLoading && <HomeHeroPlaceholder />}
+      {featured && (
+        <HomeHero
+          album={featured}
+          coverUrl={cover}
+          onPlay={() => void playAlbum(featured.id)}
+        />
+      )}
+
       <div className="section">
         <div className="section-head">
           <h2>recently added albums</h2>
@@ -65,9 +87,9 @@ export function Home() {
             error: {(albumsQ.error as Error).message}
           </p>
         )}
-        {albums.length > 0 && (
+        {moreAlbums.length > 0 && (
           <div className="tile-grid">
-            {albums.slice(0, ALBUMS_N).map((a) => (
+            {moreAlbums.slice(0, ALBUMS_N).map((a) => (
               <AlbumCard
                 key={a.id}
                 album={a}

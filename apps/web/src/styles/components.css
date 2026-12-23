@@ -317,6 +317,22 @@ body {
   margin: 0;
   color: var(--art-fg);
 }
+/* Home's banner is a teaser: a long title must not push the page away.
+   The padding keeps descenders on the last line from being clipped. */
+.hero h1.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+}
+/* Home's banner title links to its album. */
+.hero .hero-title-link { color: inherit; text-decoration: none; }
+.hero .hero-title-link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.12em;
+}
 .hero .sub {
   color: var(--art-mute);
   font-size: var(--text-sm);
