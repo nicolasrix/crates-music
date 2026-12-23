@@ -12,7 +12,7 @@
   right: 0;
   /* Clears the sidebar on desktop and the player bar always — the panel
      replaces what you were reading, not the controls you were using. */
-  left: var(--sidebar-w);
+  left: 0;
   bottom: calc(var(--player-h) + var(--safe-b));
   z-index: 30;
 

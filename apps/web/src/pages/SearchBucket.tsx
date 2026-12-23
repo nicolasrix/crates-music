@@ -10,23 +10,25 @@
 // browse the whole library; that's what /albums, /tracks, /artists are for.
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { listArtists, searchAll } from "../api/client";
-import { AlbumTable } from "../components/AlbumTable";
-import { ArtistTable } from "../components/ArtistTable";
 import { Layout } from "../components/Layout";
 import { TrackTable } from "../components/TrackTable";
-import { usePageTint } from "../components/usePageTint";
-import { trackTint } from "../color/pageTint";
 import { useRoute } from "../router";
+import type { Album } from "../api/types";
+import { useCoverInks } from "../color/inkStore";
+import { ArtistStrip } from "../shelf/ArtistStrip";
+import { PackedShelf } from "../shelf/PackedShelf";
+import { packRows, toRecord } from "../shelf/shelfLayout";
+import { useShelfSize } from "../shelf/useShelfSize";
 import { usePlayback } from "../sync/usePlayback";
 
 export type BucketKind = "artists" | "albums" | "tracks";
 
 const HEADING: Record<BucketKind, string> = {
   artists: "artists",
-  albums: "albums",
-  tracks: "tracks",
+  albums: "records",
+  tracks: "songs",
 };
 
 // Expanded caps for the bucket pages. Different cache key from the
@@ -41,7 +43,7 @@ const EXPANDED_OPTS = {
 export function SearchBucket({ bucket }: { bucket: BucketKind }) {
   const { search } = useRoute();
   const query = new URLSearchParams(search).get("q")?.trim() ?? "";
-  const { playList, playAlbum } = usePlayback();
+  const { playList } = usePlayback();
 
   const q = useQuery({
     queryKey: ["search", query, "expanded"],
@@ -76,20 +78,14 @@ export function SearchBucket({ bucket }: { bucket: BucketKind }) {
     };
   }, [q.data, knownArtistsQ.data]);
 
-  // Same order as the overview, so "see all" keeps its colour.
-  const palette = usePageTint(
-    [ranked?.albums[0], trackTint(ranked?.tracks[0]), ranked?.artists[0]],
-    q.isLoading,
-  );
-
   if (query.length === 0) {
     return (
-      <Layout breadcrumb={`search · ${HEADING[bucket]}`} palette={palette}>
+      <Layout>
         <div className="section">
           <div className="section-head">
             <h2>{HEADING[bucket]}</h2>
           </div>
-          <p className="lead">no query — type a term in the sidebar.</p>
+          <p className="lead">type in the box above to search.</p>
         </div>
       </Layout>
     );
@@ -98,10 +94,7 @@ export function SearchBucket({ bucket }: { bucket: BucketKind }) {
   const items = ranked?.[bucket] ?? [];
 
   return (
-    <Layout
-      breadcrumb={`search · ${query} · ${HEADING[bucket]}`}
-      palette={palette}
-    >
+    <Layout>
       <div className="section">
         <div className="section-head">
           <h2>{HEADING[bucket]}</h2>
@@ -127,17 +120,12 @@ export function SearchBucket({ bucket }: { bucket: BucketKind }) {
 
       {bucket === "artists" && items.length > 0 && (
         <div className="section">
-          <ArtistTable artists={ranked!.artists} />
+          <ArtistStrip artists={ranked!.artists} label="matching artists" wrap />
         </div>
       )}
 
       {bucket === "albums" && items.length > 0 && (
-        <div className="section">
-          <AlbumTable
-            albums={ranked!.albums}
-            onPlayAlbum={(a) => void playAlbum(a.id)}
-          />
-        </div>
+        <FoundRecords albums={ranked!.albums} />
       )}
 
       {bucket === "tracks" && items.length > 0 && (
@@ -150,5 +138,26 @@ export function SearchBucket({ bucket }: { bucket: BucketKind }) {
         </div>
       )}
     </Layout>
+  );
+}
+
+function FoundRecords({ albums }: { albums: readonly Album[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { width, height } = useShelfSize(ref);
+  const { inkOf } = useCoverInks(albums);
+  const rows = useMemo(
+    () =>
+      packRows(albums.map(toRecord), {
+        width,
+        faceSize: height,
+        faceEvery: 1,
+        dividers: false,
+      }),
+    [albums, width, height],
+  );
+  return (
+    <div className="shelf is-part" ref={ref}>
+      <PackedShelf rows={rows} width={width} height={height} inkOf={inkOf} />
+    </div>
   );
 }

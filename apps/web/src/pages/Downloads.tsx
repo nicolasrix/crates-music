@@ -5,7 +5,7 @@
 // owns the IndexedDB store.
 
 import { useQuery } from "@tanstack/react-query";
-import { Download, HardDrive, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 import { getSong } from "../api/client";
 import { useAudioCache } from "../cache/AudioCacheContext";
@@ -97,15 +97,10 @@ export function Downloads() {
   const tracks: Track[] = pinnedQ.data ?? [];
 
   return (
-    <Layout breadcrumb="downloads">
+    <Layout>
       <div className="section">
         <div className="section-head">
           <h2>
-            <HardDrive
-              size={18}
-              strokeWidth={1.5}
-              style={{ verticalAlign: "-3px", marginRight: 8 }}
-            />
             downloads &amp; cache
           </h2>
           <button
@@ -169,11 +164,6 @@ export function Downloads() {
       <div className="section">
         <div className="section-head">
           <h2>
-            <Download
-              size={16}
-              strokeWidth={1.5}
-              style={{ verticalAlign: "-2px", marginRight: 8 }}
-            />
             saved for offline
           </h2>
           {tracks.length > 0 && <span className="count tabular">{tracks.length}</span>}

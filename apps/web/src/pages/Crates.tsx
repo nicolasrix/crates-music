@@ -172,12 +172,11 @@ export function Crates() {
 
   return (
     <Layout
-      breadcrumb={crate ? `crates · ${crate.label}` : "crates"}
       palette={heldPalette}
     >
       <div className="section">
         <div className="section-head">
-          <h2>crates</h2>
+          <h2>dig through crates</h2>
           {crates.length > 0 && (
             <span className="count tabular">
               {crates.length} crates ·{" "}

@@ -1,54 +1,53 @@
 // One record at full size: cover edge to edge, the rest printed in its inks.
-// /sleeve follows whatever is playing; /sleeve/:id shows a given album. When
+// /sleeve follows whatever is playing; /albums/:id shows a given album. When
 // the album is the playing one, its song is a band with the controls in it and
 // the usual player bar steps aside (see sleeveHasPlayer).
 
 import { useQuery } from "@tanstack/react-query";
 import { Play } from "lucide-react";
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { getAlbum } from "../api/client";
 import type { Album, Track } from "../api/types";
-import { readableOn, type CoverInk } from "../color/inks";
 import { useCoverInk } from "../color/inkStore";
 import { AlbumRowMenu } from "../components/AlbumRowMenu";
 import { Cover } from "../components/Cover";
 import { EntityRating } from "../components/EntityRating";
-import { Layout, NavMenuButton } from "../components/Layout";
-import { TrackRowMenu } from "../components/TrackRowMenu";
+import { Layout } from "../components/Layout";
+import { RecordNav } from "../components/RecordNav";
 import { AutoplayButton, PlayerTools, ShuffleButton } from "../player/PlayerBar";
 import { usePlayer } from "../player/PlayerContext";
 import { Link } from "../router";
+import { artistPath } from "../recordPages";
+import { ArtistStrip } from "../shelf/ArtistStrip";
 import { PlayingBand } from "../shelf/PlayingBand";
+import { RecordRow } from "../shelf/RecordRow";
+import { recordStyle } from "../shelf/recordStyle";
+import { TrackList } from "../shelf/TrackList";
 import { upcomingAlbums } from "../shelf/upcomingAlbums";
+import { useSimilarArtists, useSimilarRecords } from "../shelf/useSimilar";
 import { useSync } from "../sync/SyncContext";
 import { usePlayback } from "../sync/usePlayback";
 import { splitEdition } from "../utils/albumTitle";
-import { fmtDuration } from "../utils/format";
+import { fmtDuration, fmtPlays } from "../utils/format";
 import { PHONE, useMediaQuery } from "../utils/useMediaQuery";
 
 const MAX_UPCOMING = 24;
-const NAV = [
-  ["/sleeve", "playing"],
-  ["/shelf", "shelf"],
-  ["/artists", "artists"],
-  ["/liked", "liked"],
-  ["/search", "search"],
-] as const;
+const NO_TRACKS: Track[] = [];
 
 export function Sleeve({ albumId }: { albumId: string | null }) {
   const { nowPlaying } = usePlayer();
   const id = albumId ?? nowPlaying?.albumId;
   return (
-    <Layout bare>
+    <Layout head={null}>
       {id ? (
-        <Record id={id} following={albumId === null} />
+        <Record id={id} />
       ) : (
         <div className="record is-empty">
-          <SleeveNav following />
+          <RecordNav />
           <h1>nothing playing</h1>
           <p>
-            <Link to="/shelf">pick a record from the shelf</Link>
+            <Link to="/">pick a record from the shelf</Link>
           </p>
         </div>
       )}
@@ -56,7 +55,7 @@ export function Sleeve({ albumId }: { albumId: string | null }) {
   );
 }
 
-function Record({ id, following }: { id: string; following: boolean }) {
+function Record({ id }: { id: string }) {
   const q = useQuery({ queryKey: ["album", id], queryFn: () => getAlbum(id) });
   const { nowPlaying } = usePlayer();
   const { playList } = usePlayback();
@@ -71,7 +70,7 @@ function Record({ id, following }: { id: string; following: boolean }) {
     ...(playing?.artist ? { artist: playing.artist } : {}),
     ...(playing?.coverArt ? { coverArt: playing.coverArt } : {}),
   };
-  const tracks = q.data?.tracks ?? [];
+  const tracks = q.data?.tracks ?? NO_TRACKS;
   const { title, edition } = splitEdition(album.name);
   const ink = useCoverInk(album.coverArt, album.name);
 
@@ -85,7 +84,7 @@ function Record({ id, following }: { id: string; following: boolean }) {
   const listed = tracks.some((t) => t.id === playing?.id);
 
   return (
-    <div className="record" ref={rootRef} style={sleeveStyle(ink, title)}>
+    <div className="record" ref={rootRef} style={recordStyle(ink, title)}>
       <div className="record-top">
         <div className="record-cover">
           <Cover
@@ -97,16 +96,17 @@ function Record({ id, following }: { id: string; following: boolean }) {
           />
         </div>
         <div className="record-side">
-          <SleeveNav following={following} />
+          <RecordNav />
           <h1>{title}</h1>
           <p className="record-by">
             {album.artistId ? (
-              <Link to={`/artists/${album.artistId}`}>{album.artist}</Link>
+              <Link to={artistPath(album.artistId)}>{album.artist}</Link>
             ) : (
               album.artist
             )}
             {album.year ? `, ${album.year}` : ""}
             {edition && <small>{edition}</small>}
+            {tracks.length > 0 && <small>{facts(album, tracks)}</small>}
           </p>
           <div className="record-tools">
             {playing ? (
@@ -149,74 +149,52 @@ function Record({ id, following }: { id: string; following: boolean }) {
         </div>
       </div>
       <UpNext />
+      {q.data && <Similar album={album} tracks={tracks} />}
       {phone && band && <div className="record-dock">{band}</div>}
     </div>
   );
 }
 
-/** Cover inks and title size as CSS variables. */
-function sleeveStyle(ink: CoverInk, title: string): CSSProperties {
-  const longestWord = Math.max(1, ...title.split(/[\s-]+/).map((w) => w.length));
-  const size = title.length > 34 ? 64 : title.length > 20 ? 88 : 128;
-  return {
-    "--ink": ink.ground,
-    "--on-ink": readableOn(ink.ground),
-    "--band": ink.text,
-    "--on-band": readableOn(ink.text),
-    "--title-max": `${size}px`,
-    "--title-word": longestWord,
-  } as CSSProperties;
-}
-
-function SleeveNav({ following }: { following: boolean }) {
-  return (
-    <nav className="record-nav" aria-label="pages">
-      <NavMenuButton />
-      {NAV.map(([to, label]) => (
-        <Link
-          key={to}
-          to={to}
-          {...(following && to === "/sleeve" ? { "aria-current": "page" } : {})}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
-function TrackList({
+function Similar({
+  album,
   tracks,
-  playingId,
-  band,
-  onPlay,
 }: {
+  album: Album;
   tracks: readonly Track[];
-  playingId: string | undefined;
-  /** Replaces the playing song's row; null leaves the row in place. */
-  band: React.ReactNode;
-  onPlay: (index: number) => void;
 }) {
+  const seeds = useMemo(() => tracks.map((t) => t.id), [tracks]);
+  const records = useSimilarRecords(seeds, album.id);
+  const artists = useSimilarArtists(seeds, album.artistId, album.id);
   return (
-    <ol className="record-tracks">
-      {tracks.map((t, i) =>
-        t.id === playingId && band ? (
-          <li key={t.id} className="is-band">
-            {band}
-          </li>
-        ) : (
-          <li key={t.id} aria-current={t.id === playingId || undefined}>
-            <button type="button" onClick={() => onPlay(i)}>
-              <span>{t.track ?? i + 1}</span>
-              <span>{t.title}</span>
-              <span>{fmtDuration(t.duration)}</span>
-            </button>
-            <TrackRowMenu track={t} />
-          </li>
-        ),
+    <>
+      {records.length > 0 && (
+        <section className="record-more">
+          <h2>sounds like this</h2>
+          <RecordRow albums={records} label="similar records" />
+        </section>
       )}
-    </ol>
+      {artists.length > 0 && (
+        <section className="record-more">
+          <h2>by artists like these</h2>
+          <ArtistStrip artists={artists} label="similar artists" />
+        </section>
+      )}
+    </>
   );
+}
+
+/** "12 songs, 48:10, 31 plays". */
+function facts(album: Album, tracks: readonly Track[]): string {
+  const seconds = tracks.reduce((sum, t) => sum + (t.duration ?? 0), 0);
+  const plays =
+    album.playCount ?? tracks.reduce((sum, t) => sum + (t.playCount ?? 0), 0);
+  return [
+    `${tracks.length} ${tracks.length === 1 ? "song" : "songs"}`,
+    fmtDuration(seconds),
+    fmtPlays(plays),
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 function UpNext() {

@@ -1,11 +1,10 @@
-import { ComponentType, useEffect } from "react";
+import { ComponentType, useEffect, type CSSProperties } from "react";
 
 import { useAuth } from "./auth/AuthContext";
 import { AudioCacheProvider } from "./cache/AudioCacheContext";
-import { Album } from "./pages/Album";
-import { Albums } from "./pages/Albums";
+import { readableOn } from "./color/inks";
+import { useCoverInk } from "./color/inkStore";
 import { Artist } from "./pages/Artist";
-import { Artists } from "./pages/Artists";
 import { Callback } from "./pages/Callback";
 import { Crates } from "./pages/Crates";
 import { Downloads } from "./pages/Downloads";
@@ -14,7 +13,6 @@ import { Listening } from "./pages/diagnostics/Listening";
 import { Recommender } from "./pages/diagnostics/Recommender";
 import { Rum } from "./pages/diagnostics/Rum";
 import { Tracing } from "./pages/diagnostics/Tracing";
-import { Home } from "./pages/Home";
 import { LatentSpace } from "./pages/LatentSpace";
 import { LikedSongs } from "./pages/LikedSongs";
 import { Playlist } from "./pages/Playlist";
@@ -30,7 +28,7 @@ import { AutoplayProvider } from "./player/AutoplayContext";
 import { PlayModeProvider } from "./player/PlayModeContext";
 import { PlayerBar } from "./player/PlayerBar";
 import { PlayerProvider, usePlayer } from "./player/PlayerContext";
-import { isRecordPage, sleeveAlbumId, sleeveHasPlayer } from "./recordPages";
+import { detailId, movedTo, sleeveHasPlayer } from "./recordPages";
 import { modeFromSlug } from "./pages/listMode";
 import { useRoute } from "./router";
 import { initRum } from "./rum";
@@ -76,10 +74,7 @@ export function App() {
                   shuffle marks its mixed-in tracks as recommendations
                   through the same provenance set autoplay uses. */}
               <PlayModeProvider>
-                <div className={`shell ${isRecordPage(path) ? "is-bare" : ""}`}>
-                  <Routed path={path} />
-                  <PlayerSlot path={path} />
-                </div>
+                <Shell path={path} />
               </PlayModeProvider>
             </AutoplayProvider>
           </PlayerProvider>
@@ -89,41 +84,47 @@ export function App() {
   );
 }
 
-// A sleeve showing the playing album has the controls in its track list.
-function PlayerSlot({ path }: { path: string }) {
+// The whole app stands in the light of the playing record: its ink tints the
+// background of every page. A sleeve showing the playing album has the controls
+// in its track list, so the player bar steps aside there.
+function Shell({ path }: { path: string }) {
   const { nowPlaying } = usePlayer();
-  return sleeveHasPlayer(path, nowPlaying?.albumId) ? null : <PlayerBar />;
+  const { ground } = useCoverInk(
+    nowPlaying?.coverArt,
+    nowPlaying?.album ?? nowPlaying?.title ?? "",
+  );
+  return (
+    <div
+      className="shell"
+      style={
+        (nowPlaying
+          ? { "--ground": ground, "--on-ground": readableOn(ground) }
+          : {}) as CSSProperties
+      }
+    >
+      <Routed path={path} />
+      {!sleeveHasPlayer(path, nowPlaying?.albumId) && <PlayerBar />}
+    </div>
+  );
 }
 
 function Routed({ path }: { path: string }) {
-  // Album detail. Detail ids overlap with mode slugs in the URL space, so
-  // we disambiguate: /albums/recent|most-played|random go to the listing,
-  // anything else with one segment is treated as an album id.
-  const albumModeSlugs = new Set(["recent", "most-played", "random"]);
+  const moved = movedTo(path);
+  if (moved) return <Redirect to={moved} />;
 
-  let m = path.match(/^\/albums\/([^/]+)$/);
-  if (m && m[1] && !albumModeSlugs.has(m[1])) return <Album id={m[1]} />;
+  const albumId = detailId(path, "albums");
+  if (albumId) return <Sleeve albumId={albumId} />;
+  const artistId = detailId(path, "artists");
+  if (artistId) return <Artist id={artistId} />;
 
-  m = path.match(/^\/albums(?:\/(recent|most-played|random))?$/);
-  if (m) return <Albums mode={modeFromSlug(m[1])} />;
-
-  m = path.match(/^\/artists\/([^/]+)$/);
-  if (m && m[1] && !albumModeSlugs.has(m[1])) return <Artist id={m[1]} />;
-
-  m = path.match(/^\/artists(?:\/(recent|most-played|random))?$/);
-  if (m) return <Artists mode={modeFromSlug(m[1])} />;
-
-  m = path.match(/^\/tracks(?:\/(recent|most-played|random))?$/);
+  let m = path.match(/^\/tracks(?:\/(recent|most-played|random))?$/);
   if (m) return <Tracks mode={modeFromSlug(m[1])} />;
 
   // /playlists/:id → playlist detail
   m = path.match(/^\/playlists\/([^/]+)$/);
   if (m && m[1]) return <Playlist id={m[1]} />;
 
-  if (path === "/shelf") return <Shelf />;
-  if (path === "/sleeve" || sleeveAlbumId(path)) {
-    return <Sleeve albumId={sleeveAlbumId(path)} />;
-  }
+  if (path === "/sleeve") return <Sleeve albumId={null} />;
   if (path === "/crates") return <Crates />;
   if (path === "/search") return <Search />;
   if (path === "/search/artists") return <SearchBucket bucket="artists" />;
@@ -149,7 +150,7 @@ function Routed({ path }: { path: string }) {
     return <Redirect to={`/settings/${target}`} />;
   }
 
-  return <Home />;
+  return <Shelf />;
 }
 
 // Renders a settings panel, downgrading admin-only ("observe") panels to

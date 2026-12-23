@@ -13,6 +13,7 @@ vi.mock("../router", () => ({
   ),
 }));
 vi.mock("../api/playlists", () => ({ listPlaylists: () => {} }));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ logout: () => {} }) }));
 vi.mock("../toast/ToastContext", () => ({ useToast: () => () => {} }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: [] }),
@@ -36,19 +37,14 @@ describe("Sidebar sub-links", () => {
     route.path = "/";
   });
 
-  it("are all collapsed outside the browse sections", () => {
+  it("are collapsed outside the songs section", () => {
     expect(openSections()).toEqual([]);
   });
 
-  it("open for the current section only", () => {
-    route.path = "/albums";
-    expect(openSections()).toEqual(["albums"]);
+  it("open on every page inside the section", () => {
+    route.path = "/tracks";
+    expect(openSections()).toEqual(["tracks"]);
     route.path = "/tracks/most-played";
     expect(openSections()).toEqual(["tracks"]);
-  });
-
-  it("stay open on a detail page inside the section", () => {
-    route.path = "/artists/ar1";
-    expect(openSections()).toEqual(["artists"]);
   });
 });

@@ -222,8 +222,8 @@
 }
 
 :root {
-  --font-sans:    "Inter", "Söhne", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Bodoni Moda", "GT Alpina", "Didot", "Times New Roman", Georgia, serif;
+  --font-sans:    Archivo, "Inter", "Söhne", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Sofia Sans Extra Condensed", "Arial Narrow", "Inter", sans-serif;
   --font-mono:    "JetBrains Mono", "SF Mono", "Cascadia Mono", Consolas, monospace;
 
   --text-xs:   0.6875rem;
@@ -267,10 +267,10 @@
   --row-y: 6px;
 
   --radius-0: 0;
-  --radius-1: 4px;
-  --radius-2: 6px;
-  --radius-3: 10px;
-  --radius-4: 16px;
+  --radius-1: 0;
+  --radius-2: 0;
+  --radius-3: 0;
+  --radius-4: 0;
   --radius-full: 9999px;
 
   --shadow-pop:
@@ -286,11 +286,9 @@
   --dur-2:  180ms;
   --dur-3:  320ms;
 
-  --sidebar-w: 240px;
   --player-h: 92px;
   --player-h-mobile: 123px;
   --content-max: 1280px;
-  --header-h: 56px;
 
   /* Bottom system-chrome inset — the iOS home indicator, Android's
      gesture-nav pill. `viewport-fit=cover` (index.html) makes us paint

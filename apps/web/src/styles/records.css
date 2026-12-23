@@ -1,23 +1,61 @@
-/* The record pages: /shelf and /sleeve. They use the whole window and their
-   own type, and are printed in solid inks from the covers instead of the
-   app's dark surfaces. Shared controls are restyled by re-pointing the theme
-   tokens at the ink, not by overriding each control. */
+/* The look of the app. Everything is type and cover ink: condensed black
+   lettering, square corners, no cards. The shelf and the pages around it stand
+   on a wall tinted by the playing record (--ground, set on .shell); a record,
+   an artist and a playlist are printed solid in their own cover's inks by
+   re-pointing the theme tokens, not by overriding each control. */
 
-.shell.is-bare { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "player"; }
-.shell.is-bare > main { container: page / size; }
+.shell {
+  --wall: color-mix(in oklab, var(--ground, #33333c) 34%, #07070a);
+  --surface-0: var(--wall);
+}
+:root[data-theme="light"] .shell { --wall: color-mix(in oklab, var(--ground, #d8d2c4) 20%, #f7f4ec); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .shell { --wall: color-mix(in oklab, var(--ground, #d8d2c4) 20%, #f7f4ec); }
+}
+/* Greys and the orange accent get lost on a coloured wall, so everything on it
+   is mixed from the wall itself. */
+.shell > main {
+  --fg-muted: color-mix(in oklab, var(--fg-strong) 82%, var(--wall));
+  --fg-faint: color-mix(in oklab, var(--fg-strong) 70%, var(--wall));
+  --accent: var(--fg-strong);
+  --accent-hover: var(--fg-muted);
+  --on-accent: var(--wall);
+  --surface-1: color-mix(in oklab, var(--fg-strong) 6%, var(--wall));
+  --surface-2: color-mix(in oklab, var(--fg-strong) 11%, var(--wall));
+  --surface-3: color-mix(in oklab, var(--fg-strong) 20%, var(--wall));
+  --border-subtle: color-mix(in oklab, var(--fg-strong) 24%, var(--wall));
+  container: page / size;
+  background: var(--wall);
+  transition: background 0.5s;
+}
 
-/* The sidebar is a drawer at every width here. */
-.shell.is-bare > .sidebar {
+/* Navigation is a drawer at every width. */
+.shell > .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 40;
   width: min(300px, 82vw);
+  padding: var(--space-3) var(--space-3) calc(var(--space-5) + var(--safe-b));
+  overflow-y: auto;
   background: var(--surface-1);
   transform: translateX(-100%);
   visibility: hidden;
+  transition: transform var(--dur-2) var(--ease-out-soft), visibility 0s var(--dur-2);
 }
-.shell.is-bare > .sidebar.is-open { transform: none; visibility: visible; }
-.shell.is-bare > .sidebar-backdrop {
+.shell > .sidebar.is-open { transform: none; visibility: visible; transition: transform var(--dur-2) var(--ease-out-soft); }
+.sidebar .brand { padding: 0 var(--space-3) var(--space-3); }
+.sidebar .brand > :not(.word) { display: none; }
+.sidebar .brand .word { font-size: 48px; font-weight: 900; line-height: 1; letter-spacing: -0.01em; }
+.sidebar .nav-item { min-height: 40px; padding-block: 4px; font: 600 25px/1 var(--font-display); color: var(--fg); }
+.sidebar .nav-item:hover { background: none; text-decoration: underline 2px; text-underline-offset: 5px; }
+.sidebar .nav-item.is-active { background: none; text-decoration: underline 4px; text-underline-offset: 7px; }
+.sidebar .nav-item::before { display: none; }
+.sidebar .nav-item.is-sub { font-size: 22px; color: var(--fg-muted); }
+.sidebar .nav-item.is-drop-target { background: var(--fg-strong); color: var(--surface-0); }
+/* A dragged song can only be dropped on a playlist, and has to reach it. */
+.sidebar.is-dropping > :not(.for-drop) { display: none; }
+.nav-group { padding-top: var(--space-5); font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--fg-muted); }
+.shell > .sidebar-backdrop {
   display: block;
   position: fixed;
   inset: 0;
@@ -36,12 +74,11 @@
   border: 0;
   cursor: pointer;
 }
-body:has(.shell.is-bare) .lyrics-panel { left: 0; }
 /* No player bar to clear while the sleeve holds the controls. */
-body:has(.shell.is-bare):not(:has(.player)) .lyrics-panel { bottom: 0; }
+body:has(.shell):not(:has(.player)) .lyrics-panel { bottom: 0; }
 
 .record,
-.shell.is-bare > .player {
+.shell > .player {
   --fg: var(--on-ink);
   --fg-strong: var(--on-ink);
   --fg-muted: var(--on-ink);
@@ -59,54 +96,101 @@ body:has(.shell.is-bare):not(:has(.player)) .lyrics-panel { bottom: 0; }
 }
 /* With one ink, "on" has to be a shape instead of a colour. */
 .record .icon-btn.is-on,
-.shell.is-bare > .player .icon-btn.is-on { box-shadow: inset 0 -3px var(--on-ink); border-radius: 0; }
+.shell > .player .icon-btn.is-on { box-shadow: inset 0 -3px var(--on-ink); border-radius: 0; }
 .record .rec-feedback,
-.shell.is-bare > .player .rec-feedback { background: none; }
+.shell > .player .rec-feedback { background: none; }
 .record .row-menu-trigger { opacity: 1; color: inherit; }
-.shell.is-bare > .player { border-top: 0; transition: background 0.5s; }
-.shell.is-bare > .player:not(.has-art, [style]) { --ink: #17171b; --on-ink: #fff; }
-.shell.is-bare .np .title {
-  font: 900 30px/0.95 "Sofia Sans Extra Condensed", var(--font-sans);
+.shell > .player { border-top: 0; transition: background 0.5s; }
+.shell > .player:not(.has-art, [style]) { --ink: #17171b; --on-ink: #fff; }
+.shell .np .title {
+  font: 900 30px/0.95 var(--font-display);
 }
-.shell.is-bare .np .sub { font: 500 18px/1.1 "Sofia Sans Extra Condensed", var(--font-sans); }
+.shell .np .sub { font: 500 18px/1.1 var(--font-display); }
 
 :is(.shelf, .record) :focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
 
-/* --- Shelf ---------------------------------------------------------- */
-.shelf {
-  --deep: color-mix(in oklab, var(--ground, #33333c) 34%, #07070a);
-  min-height: 100%;
-  background: var(--deep);
-  color: #fff;
-  font-family: "Sofia Sans Extra Condensed", var(--font-sans);
-  transition: background 0.5s;
-}
-.shelf button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-.shelf-head {
+/* --- Header and plain pages ------------------------------------------ */
+.site-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 28px;
+  gap: 8px 24px;
   padding: calc(14px + env(safe-area-inset-top, 0px)) 20px 10px;
+  font-family: var(--font-display);
+  color: var(--fg-strong);
 }
-.shelf-head h1 { margin: 0 0 0 -16px; font-size: 58px; font-weight: 900; line-height: 0.75; letter-spacing: -0.01em; }
-.shelf-sorts { display: flex; gap: 18px; font-size: 25px; font-weight: 600; line-height: 1; }
-.shelf-sorts button { min-height: 44px; padding: 0; opacity: 0.7; }
-.shelf-sorts button:hover { opacity: 1; }
-.shelf-sorts [aria-pressed="true"] { opacity: 1; text-decoration: underline 4px; text-underline-offset: 8px; }
-.shelf-find {
-  width: 230px;
-  margin-left: auto;
+.site-head a { color: inherit; text-decoration: none; }
+.site-name { margin-left: -18px; font-size: 58px; font-weight: 900; line-height: 0.75; letter-spacing: -0.01em; }
+.site-views {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 18px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 25px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.site-views a { padding: 7px 0 9px; line-height: 28px; opacity: 0.72; }
+.site-views a:hover { opacity: 1; }
+.site-views [aria-current] { opacity: 1; text-decoration: underline 4px; text-underline-offset: 7px; }
+.site-offline { display: inline-flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 700; }
+.site-head input {
+  width: 200px;
   padding: 6px 0;
   font: inherit;
   font-size: 25px;
-  color: #fff;
+  color: inherit;
   background: none;
   border: 0;
-  border-bottom: 2px solid #fffc;
+  border-bottom: 2px solid currentColor;
   border-radius: 0;
 }
-.shelf-find::placeholder { color: #fffc; }
+.site-head input::placeholder { color: inherit; opacity: 0.8; }
+:is(.site-head, .artist-strip, .playlist-shelf) :focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+
+.section { padding: 18px 20px; }
+.section h2,
+.record-more h2,
+.playlist-shelf h2 {
+  margin: 0;
+  font: 900 46px/0.9 var(--font-display);
+  letter-spacing: -0.005em;
+  color: var(--fg-strong);
+}
+.section .section-more { font: 600 25px/1 var(--font-display); color: inherit; text-decoration: underline 2px; text-underline-offset: 5px; }
+.section .count { font: 500 25px/1 var(--font-display); color: var(--fg-muted); }
+.section .lead { max-width: 75ch; margin: 0 0 14px; font-size: 16px; }
+.section > p { font-size: 16px; }
+.tracks { font-size: 15px; }
+.tracks thead th { font-size: 14px; letter-spacing: 0; text-transform: none; background: var(--surface-0); }
+.tracks :is(.col-num, .col-time, .col-plays) { font-family: inherit; }
+.tracks tbody tr.is-playing,
+.tracks tbody tr.is-playing .col-title { color: var(--fg-strong); font-weight: 800; }
+.record .tracks thead th { background: var(--ink); }
+
+/* Settings and the crate explorer. */
+.settings-rail-head { font-size: 14px; letter-spacing: 0; text-transform: none; }
+.crate-seg, .crate-seg-btn { border-radius: 0; }
+
+/* The queue's playing song, in its own ink. */
+.now-playing-card { background: var(--ground); color: var(--on-ground); }
+.now-playing-card :is(.now-playing-title, .now-playing-sub, .row-menu-trigger) { color: inherit; }
+.now-playing-title { font: 900 58px/0.9 var(--font-display); overflow-wrap: anywhere; }
+.now-playing-sub { font: 500 25px/1.1 var(--font-display); }
+
+/* Shelves and strips run edge to edge, whatever they sit in. */
+.section > :is(.record-row, .artist-strip, .shelf) { margin-inline: -20px; }
+
+/* --- Shelf ---------------------------------------------------------- */
+.shelf {
+  min-height: 100%;
+  color: var(--fg-strong);
+  font-family: var(--font-display);
+}
+.shelf.is-part { min-height: 0; }
+.shelf button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .shelf-jump {
   position: sticky;
   top: 0;
@@ -115,16 +199,17 @@ body:has(.shell.is-bare):not(:has(.player)) .lyrics-panel { bottom: 0; }
   overflow-x: auto;
   scrollbar-width: none;
   padding-top: env(safe-area-inset-top, 0px);
-  background: var(--deep);
+  background: var(--wall);
   font-size: 25px;
   font-weight: 800;
 }
-.shelf-jump button { flex: 1 0 40px; height: 44px; padding: 0; }
+.shelf-jump button { flex: 1 0 auto; min-width: 40px; height: 44px; padding: 0 9px; white-space: nowrap; }
 .shelf-jump button:hover { background: #fff; color: #111; }
-.shelf-jump .shelf-swatch { flex-basis: 20px; height: 28px; }
+.shelf-jump .shelf-swatch { flex: 1 0 20px; min-width: 0; height: 28px; padding: 0; }
 .shelf-jump .shelf-swatch:hover { background: inherit; filter: brightness(1.2); }
 .shelf-note { margin: 0; padding: 10px 20px; font-size: 25px; font-weight: 500; }
-.shelf-note button { padding: 8px 0; text-decoration: underline; }
+.shelf-note { font-family: var(--font-display); }
+.shelf-note :is(button, a) { display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; color: inherit; text-decoration: underline 2px; text-underline-offset: 5px; }
 
 .shelf-row {
   position: relative;
@@ -135,7 +220,10 @@ body:has(.shell.is-bare):not(:has(.player)) .lyrics-panel { bottom: 0; }
 }
 .shelf-spine,
 .shelf-divider { position: absolute; left: 0; top: 0; height: 100%; }
-.shelf .shelf-spine {
+.shelf-row .shelf-spine {
+  cursor: pointer;
+  font-family: var(--font-display);
+  border: 0;
   display: block;
   padding: 0;
   overflow: hidden;
@@ -169,6 +257,9 @@ body:has(.shell.is-bare):not(:has(.player)) .lyrics-panel { bottom: 0; }
 }
 .shelf-divider {
   padding-top: 8px;
+  font-family: var(--font-display);
+  white-space: nowrap;
+  overflow: hidden;
   writing-mode: vertical-rl;
   font-size: 60px;
   font-weight: 900;
@@ -183,7 +274,9 @@ body:has(.shell.is-bare):not(:has(.player)) .lyrics-panel { bottom: 0; }
 .record-cover img,
 .record-next img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @keyframes shelf-face { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-.shelf .shelf-play {
+.shelf-row .shelf-play {
+  border: 0;
+  cursor: pointer;
   position: absolute;
   right: 0;
   bottom: 0;
@@ -194,11 +287,45 @@ body:has(.shell.is-bare):not(:has(.player)) .lyrics-panel { bottom: 0; }
   background: #fff;
   color: #111;
 }
+.shelf-face .row-menu-trigger,
+.artist-tile .row-menu-trigger {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  color: #fff;
+  background: #000a;
+  border-radius: 0;
+  opacity: 1;
+}
 @media (hover: hover) {
-  .shelf-play { opacity: 0; }
+  .shelf-play,
+  :is(.shelf-face, .artist-tile) .row-menu-trigger:not([aria-expanded="true"]) { opacity: 0; }
+  :is(.shelf-face, .artist-tile):hover .row-menu-trigger,
+  :is(.shelf-face, .artist-tile) .row-menu-trigger:focus-visible { opacity: 1; }
   .shelf-face:hover .shelf-play,
   .shelf-play:focus-visible { opacity: 1; }
 }
+
+/* One shelf that scrolls sideways. */
+.record-row { min-height: 170px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: currentColor transparent; }
+.playlist-shelf header { display: flex; align-items: center; gap: 12px; padding: 18px 20px 8px; }
+.playlist-shelf h2 { min-width: 0; }
+.playlist-shelf h2 a { display: block; padding: 6px 0; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
+.playlist-shelf h2 a:hover { text-decoration: underline 4px; text-underline-offset: 6px; }
+.playlist-shelf header span { flex: none; font-size: 25px; font-weight: 500; }
+.shelf .playlist-play { flex: none; display: grid; place-items: center; width: 48px; height: 48px; background: var(--fg-strong); color: var(--wall); }
+.playlist-play:disabled { opacity: 0.4; cursor: default; }
+
+.artist-strip { display: flex; overflow-x: auto; scrollbar-width: thin; scrollbar-color: currentColor transparent; }
+.artist-strip.is-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); overflow: visible; }
+.artist-tile { position: relative; flex: none; width: 190px; }
+.is-wall .artist-tile { width: auto; }
+.artist-tile a { display: block; color: inherit; text-decoration: none; }
+.artist-tile img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.artist-tile b { display: block; padding: 6px 10px 14px; font: 800 25px/1 var(--font-display); }
+.artist-tile a:hover b { text-decoration: underline 2px; text-underline-offset: 3px; }
 
 /* --- Sleeve --------------------------------------------------------- */
 .record {
@@ -320,17 +447,52 @@ body:has(.shell.is-bare):not(:has(.player)) .lyrics-panel { bottom: 0; }
 .band-controls > button { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; }
 .band-controls > button:disabled { opacity: 0.4; cursor: default; }
 
+.record-more { padding-top: 26px; }
+.record-more h2 { margin: 0; padding: 0 34px 12px; }
+.record-side h2 { margin: 6px 0; font-size: 22px; font-weight: 750; }
+.record-bio {
+  display: -webkit-box;
+  max-width: 62ch;
+  margin: 0 0 16px;
+  padding: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  text-align: left;
+  font-size: 16px !important;
+  line-height: 1.45;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.record-bio.is-open { -webkit-line-clamp: none; }
+.record-side.is-wide h1 { padding-top: 60px; }
+.record .icon-btn[aria-pressed="true"] { box-shadow: inset 0 -3px var(--on-ink); }
+.record .section { padding-inline: 34px; }
+.record-tracks small { display: block; font-size: 14px; font-weight: 500; }
+
 /* Stays in view under a long track list, in the space below the cover. */
 .record-next { position: sticky; bottom: 0; z-index: 1; display: flex; height: var(--strip); overflow-x: auto; scrollbar-width: none; background: var(--ink); }
 .record-next button { flex: none; width: var(--strip); height: var(--strip); padding: 0; background: none; border: 0; cursor: pointer; }
 .record-next button:hover { opacity: 0.82; }
 
 @media (max-width: 768px) {
-  .shelf-head { gap: 0 18px; padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; }
-  .shelf-head h1 { font-size: 48px; }
-  .shelf-sorts { order: 3; width: 100%; justify-content: space-between; }
-  .shelf-find { flex: 1; width: 0; min-width: 120px; }
-  .shell.is-bare .np .title { font-size: 24px; }
+  .site-head { flex-wrap: wrap; gap: 0 18px; padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 6px; }
+  .site-name { font-size: 48px; }
+  .site-head form { flex: 1; min-width: 110px; }
+  .site-head input { width: 100%; }
+  .site-views { order: 3; flex: 1 0 100%; margin-inline: -12px; padding-inline: 12px; }
+  .section { padding: 14px 12px; }
+  .section > :is(.record-row, .artist-strip, .shelf) { margin-inline: -12px; }
+  .section h2, .record-more h2, .playlist-shelf h2 { font-size: 38px; }
+  .playlist-shelf header { padding-inline: 12px; }
+  .now-playing-title { font-size: 38px; }
+  .record-tools { gap: 4px; }
+  .record-more h2 { padding-inline: 16px; }
+  .record .section { padding-inline: 16px; }
+  .artist-tile { width: 150px; }
+  .shell .np .title { font-size: 24px; }
 
   .record { --strip: 112px; }
   .record-top { display: block; }
@@ -343,12 +505,12 @@ body:has(.shell.is-bare):not(:has(.player)) .lyrics-panel { bottom: 0; }
   .record-next { position: static; }
   .record-tracks li > button:first-child { padding: 12px 0; }
   /* The dock is 64px tall; keep it in reach under the lyrics. */
-  body:has(.shell.is-bare):has(.record-dock) .lyrics-panel { bottom: calc(64px + var(--safe-b)); }
+  body:has(.shell):has(.record-dock) .lyrics-panel { bottom: calc(64px + var(--safe-b)); }
   .record-dock { position: sticky; bottom: 0; z-index: 2; }
   .record-dock .band { margin: 0; padding: 8px 6px calc(8px + var(--safe-b)) 16px; gap: 0 8px; font-size: 20px; }
   .record-dock .band-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .record-dock .band-time { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .shelf, .shelf-spine, .shelf-face, .record, .shell.is-bare > .player { transition: none !important; animation: none !important; }
+  .shell > main, .shell > .sidebar, .shelf-spine, .shelf-face, .record, .shell > .player { transition: none !important; animation: none !important; }
 }

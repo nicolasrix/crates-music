@@ -2,7 +2,7 @@
 
 **Path:** `apps/web/`
 **Type:** Vite + React 19 single-page app, installable as a PWA
-**Test count:** 501 (Vitest, 56 files)
+**Test count:** 523 (Vitest, 56 files)
 
 The browser client — and, installed to a phone's home screen as a
 PWA, *the* mobile client (native mobile was retired; see
@@ -63,7 +63,7 @@ apps/web/
 
 Pages today (`apps/web/src/pages/`):
 
-- `Home`, `Albums`, `Album`, `Artists`, `Artist`, `Tracks` — catalog.
+- `Shelf` (home), `Sleeve` (album and now playing), `Artist`, `Tracks` — catalog.
   `Artist` carries a **"most played"** chart above the discography,
   ranked by our own play counts and hidden entirely for an artist
   that's never been played. It does *not* come from `getTopSongs`:
@@ -319,23 +319,36 @@ front of `audio.play()`; crucially the divergence-sync listeners
 by the same flag, so a silenced remote never broadcasts its mute and
 pauses the actual speaker. No gateway or sync-protocol changes.
 
-## Record pages (`/shelf`, `/sleeve`)
+## Shelf, records and the shared look
 
-Two full-window pages with their own type and colours, next to the regular
-ones. `recordPages.ts` decides which routes they are; `styles/records.css`
-holds their styling.
+Browsing is one page, the shelf at `/`. `recordPages.ts` holds its views, the
+paths of records and artists, and the redirects from retired routes (`/shelf`,
+`/albums`, `/artists`, `/sleeve/:id` and their sub-lists).
+`styles/records.css` holds the look of the whole app.
 
-- **Shelf** (`pages/Shelf.tsx`, `shelf/`): every album as a spine, sorted by
-  colour, year, artist or date added; releases of one or two songs get their
-  own shelf. `shelfLayout.ts` is pure and packs rows to the exact page width.
-  Clicking a spine turns the record around, clicking the cover opens its sleeve.
-- **Sleeve** (`pages/Sleeve.tsx`): one album at full size. `/sleeve` follows
-  what is playing, `/sleeve/:id` shows a given album. When that album is the
-  playing one, its song becomes a band that is also the seek bar, and the
-  player bar is not rendered.
+- **Shelf** (`pages/Shelf.tsx`, `shelf/`): every album as a spine. `?by=` picks
+  the view: colour, genre, artist, year, playlists, added, played, random or
+  singles. `shelfLayout.ts` is pure: it orders the albums and packs rows to the
+  exact page width. Clicking a spine turns the record around, clicking the cover
+  opens it.
+- **Genres** (`shelf/genres.ts`): tags spell one genre many ways, so they are
+  filed under a short list of families; the first matching pattern wins.
+- **Playlists** (`shelf/PlaylistShelves.tsx`): one scrolling row of records per
+  playlist. A playlist costs one request per song, so a row loads only when it
+  comes near the screen. Playing a record from a row plays the playlist from
+  that record's first song.
+- **Record** (`pages/Sleeve.tsx`): `/albums/:id` shows an album, `/sleeve`
+  follows what is playing. When the album is the playing one, its song becomes a
+  band that is also the seek bar, and the player bar is not rendered.
+- **Artist** (`pages/Artist.tsx`) and **playlist** (`pages/Playlist.tsx`) use
+  the same layout and their own shelf.
 - **Inks** (`color/inks.ts`, `color/inkStore.ts`): colours are read from a
   small copy of each cover in the browser, snapped to one shared set, and kept
   in `localStorage`. Until all covers are read the shelf keeps a fixed order.
+  The playing record's ink also tints every page (`--ground`, set in `App.tsx`).
+- **Header and drawer** (`components/SiteHead.tsx`, `Sidebar.tsx`): the header's
+  search box filters the shelf, and Enter searches everything. While a song is
+  dragged, the drawer opens by itself and shows only the playlists.
 
 Volume is applied by `VolumeControl` when it mounts, so any page that drops the
 player bar has to render `PlayerTools` itself.
@@ -351,7 +364,7 @@ the earlier `Heart`/`HeartCrack` pair was replaced).
 - **`components/EntityRating.tsx`** — the shared tri-state control
   (like / neutral / dislike; clicking the active verdict clears it).
   Kind-aware copy and aria labels, reused by the player bar (track) and
-  the Album / Artist hero headers.
+  the album and artist pages.
 - **`player/useRatings.ts`** — `useRatingsMaps()` fetches all ratings once
   (TanStack Query key `["library","ratings"]`) and splits them into three
   `Map<id, "like"|"dislike">` (tracks / albums / artists);
@@ -463,7 +476,7 @@ the whole household reads) and get a toast.
 ## Row menus (`components/RowMenu.tsx`)
 
 The "⋯" popover carried by every result surface — track rows, album rows,
-artist rows, and all three search hero cards. One shell, three action
+shelf covers and artist photos. One shell, three action
 lists.
 
 - **`RowMenu`** owns the trigger, placement, portalling, and dismissal.

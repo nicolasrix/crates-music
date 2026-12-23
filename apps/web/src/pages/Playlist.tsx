@@ -1,11 +1,8 @@
-// Playlist detail. Same hero+tracklist as Album detail; the cover is a 2×2
-// quilt assembled from the first four contained albums' covers (the README
-// pins this layout).
+// A playlist: its name, its records on one shelf, then its songs.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Play, Plus, Shuffle, Sparkles, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { coverArtUrl } from "../api/client";
+import { useEffect, useMemo, useState } from "react";
 import {
   addTrackToPlaylist,
   deletePlaylist,
@@ -16,11 +13,15 @@ import {
 import { suggestForPlaylist } from "../api/recommend";
 import { Cover } from "../components/Cover";
 import { DownloadAllButton } from "../components/DownloadAllButton";
-import { HeroBackdrop } from "../components/HeroBackdrop";
 import { Layout } from "../components/Layout";
-import { useCoverPalette } from "../components/ArtworkPalette";
+import { RecordNav } from "../components/RecordNav";
 import { TrackTable } from "../components/TrackTable";
+import { useCoverInk } from "../color/inkStore";
 import { navigate } from "../router";
+import { recordsOf } from "../shelf/playlistRecords";
+import { RecordRow } from "../shelf/RecordRow";
+import { recordStyle } from "../shelf/recordStyle";
+import { useLibrary } from "../shelf/useLibrary";
 import { usePlayMode } from "../player/PlayModeContext";
 import { usePlayback } from "../sync/usePlayback";
 import { useToast } from "../toast/ToastContext";
@@ -33,12 +34,13 @@ export function Playlist({ id }: { id: string }) {
     queryKey: ["playlist", id],
     queryFn: () => getPlaylist(id),
   });
-  // Drive palette extraction from the first contained track's cover —
-  // the playlist itself often lacks dedicated artwork.
-  const seedCover =
-    q.data?.tracks.find((t) => t.coverArt)?.coverArt ?? q.data?.playlist.coverArt;
-  const cover = coverArtUrl(seedCover, 600, q.data?.playlist.name);
-  const palette = useCoverPalette(cover);
+  const { byId } = useLibrary();
+  const records = useMemo(
+    () => recordsOf(q.data?.tracks ?? [], byId),
+    [q.data?.tracks, byId],
+  );
+  // A playlist has no artwork of its own; it takes its first record's inks.
+  const ink = useCoverInk(records[0]?.coverArt, records[0]?.name ?? "");
   const { playSingle, playList } = usePlayback();
   const { mode } = usePlayMode();
   const queryClient = useQueryClient();
@@ -194,22 +196,12 @@ export function Playlist({ id }: { id: string }) {
     }
   }
 
-  if (q.isLoading) {
+  if (!q.data) {
     return (
-      <Layout palette={null}>
-        <div className="section">
-          <p className="text-fg-muted text-sm">loading…</p>
-        </div>
-      </Layout>
-    );
-  }
-  if (q.error || !q.data) {
-    return (
-      <Layout palette={null}>
-        <div className="section">
-          <p className="text-danger text-sm">
-            error: {(q.error as Error | undefined)?.message ?? "not found"}
-          </p>
+      <Layout head={null}>
+        <div className="record is-empty">
+          <RecordNav />
+          <h1>{q.isError ? "can’t find this playlist" : "loading…"}</h1>
         </div>
       </Layout>
     );
@@ -218,34 +210,26 @@ export function Playlist({ id }: { id: string }) {
   const { playlist, tracks } = q.data;
   const playlistSource = { kind: "playlist", id: playlist.id };
   const totalSeconds = tracks.reduce((sum, t) => sum + (t.duration ?? 0), 0);
-  const quiltCovers = pickQuiltCovers(tracks);
 
   return (
-    <Layout breadcrumb={`playlists · ${playlist.name}`} palette={palette}>
-      <div className="hero">
-        <HeroBackdrop url={cover} />
-        <div className="cover-lg">
-          <Quilt urls={quiltCovers} fallback={playlist.name} />
-        </div>
-        <div className="meta-stack">
-          <div className="kind">playlist</div>
+    <Layout head={null}>
+      <div className="record" style={recordStyle(ink, playlist.name)}>
+        <div className="record-side is-wide">
+          <RecordNav />
           <h1>{playlist.name}</h1>
-          <div className="sub">
-            {tracks.length > 0 && (
-              <span>
-                {tracks.length} track{tracks.length === 1 ? "" : "s"}
-              </span>
-            )}
-            {totalSeconds > 0 && <span aria-hidden>·</span>}
-            {totalSeconds > 0 && <span>{fmtDuration(totalSeconds)}</span>}
-          </div>
-          <div className="actions">
+          <p className="record-by">
+            {tracks.length} {tracks.length === 1 ? "song" : "songs"}
+            {totalSeconds > 0 && `, ${fmtDuration(totalSeconds)}`}
+          </p>
+          <div className="record-tools">
             <button
-              className="play-disc"
+              type="button"
+              className="record-play"
+              disabled={tracks.length === 0}
               onClick={() => playList(tracks, 0, playlistSource)}
-              aria-label="play playlist"
             >
               <Play size={20} fill="currentColor" strokeWidth={0} />
+              play
             </button>
             {/* Turns the *mode* on rather than shuffling a copy of the
                 list: the player bar's shuffle state and this button now
@@ -285,7 +269,7 @@ export function Playlist({ id }: { id: string }) {
             <DownloadAllButton tracks={tracks} label="download playlist for offline" />
             <button
               className="icon-btn"
-              style={confirmingDelete ? { color: "var(--danger)" } : undefined}
+              aria-pressed={confirmingDelete}
               onClick={handleDelete}
               aria-label={
                 confirmingDelete ? "really delete playlist?" : "delete playlist"
@@ -298,29 +282,42 @@ export function Playlist({ id }: { id: string }) {
             </button>
           </div>
         </div>
-      </div>
-      <div className="section">
-        <TrackTable
-          tracks={tracks}
-          showAlbum
-          onPlay={(i) => playList(tracks, i, playlistSource)}
-          rowMenuExtras={(track) => [
-            {
-              key: "remove-from-playlist",
-              label: "remove from playlist",
-              icon: <X size={14} strokeWidth={1.5} />,
-              onClick: () => void handleRemove(track),
-            },
-          ]}
+        {records.length > 0 && (
+          <RecordRow
+            albums={records}
+            label={`records in ${playlist.name}`}
+            onPlay={(albumId) =>
+              playList(
+                tracks,
+                Math.max(0, tracks.findIndex((t) => t.albumId === albumId)),
+                playlistSource,
+              )
+            }
+          />
+        )}
+        <div className="section">
+          <TrackTable
+            tracks={tracks}
+            showAlbum
+            onPlay={(i) => playList(tracks, i, playlistSource)}
+            rowMenuExtras={(track) => [
+              {
+                key: "remove-from-playlist",
+                label: "remove from playlist",
+                icon: <X size={14} strokeWidth={1.5} />,
+                onClick: () => void handleRemove(track),
+              },
+            ]}
+          />
+        </div>
+        <SuggestionsPanel
+          state={suggestState}
+          addingId={addingId}
+          onAdd={handleAddSuggestion}
+          onPlay={(t) => playSingle(t, { kind: "playlist_suggestion", id: playlist.id })}
+          onRetry={handleSuggest}
         />
       </div>
-      <SuggestionsPanel
-        state={suggestState}
-        addingId={addingId}
-        onAdd={handleAddSuggestion}
-        onPlay={(t) => playSingle(t, { kind: "playlist_suggestion", id: playlist.id })}
-        onRetry={handleSuggest}
-      />
     </Layout>
   );
 }
@@ -451,42 +448,5 @@ function SuggestionRow({
         <span>{busy ? "adding…" : "add"}</span>
       </button>
     </li>
-  );
-}
-
-function pickQuiltCovers(tracks: Track[]): string[] {
-  // Pick up to four distinct album covers in track order — keeps the quilt
-  // visually varied even when many consecutive tracks share an album.
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const t of tracks) {
-    if (!t.coverArt) continue;
-    const url = coverArtUrl(t.coverArt, 300, t.album ?? t.title);
-    if (!url || seen.has(url)) continue;
-    seen.add(url);
-    out.push(url);
-    if (out.length === 4) break;
-  }
-  return out;
-}
-
-function Quilt({ urls, fallback }: { urls: string[]; fallback: string }) {
-  if (urls.length === 0) {
-    return (
-      <div className="w-full h-full flex items-center justify-center text-fg-faint text-xs">
-        {fallback}
-      </div>
-    );
-  }
-  // Repeat what we have until we have four cells — preserves the 2×2 layout
-  // even when the playlist has fewer than four distinct album covers.
-  const cells = [...urls];
-  while (cells.length < 4) cells.push(cells[cells.length % urls.length]!);
-  return (
-    <div className="cover-quilt">
-      {cells.slice(0, 4).map((u, i) => (
-        <div key={i} style={{ backgroundImage: `url(${u})` }} aria-hidden />
-      ))}
-    </div>
   );
 }

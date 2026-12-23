@@ -11,12 +11,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { getAlbum, getArtist, getSong } from "../api/client";
 import { getRatings } from "../api/library";
-import { AlbumCard } from "../components/AlbumCard";
-import { ArtistCard } from "../components/ArtistCard";
 import { Layout } from "../components/Layout";
 import { TrackTable } from "../components/TrackTable";
-import { usePageTint } from "../components/usePageTint";
-import { trackTint } from "../color/pageTint";
+import { ArtistStrip } from "../shelf/ArtistStrip";
+import { RecordRow } from "../shelf/RecordRow";
 import { usePlayback } from "../sync/usePlayback";
 import type { Album, Artist, Track } from "../api/types";
 
@@ -49,19 +47,15 @@ export function LikedSongs() {
     },
     staleTime: 30_000,
   });
-  const { playList, playAlbum } = usePlayback();
+  const { playList } = usePlayback();
   const tracks: Track[] = q.data?.tracks ?? [];
   const albums: Album[] = q.data?.albums ?? [];
   const artists: Artist[] = q.data?.artists ?? [];
-  const palette = usePageTint(
-    [trackTint(tracks[0]), albums[0], artists[0]],
-    q.isLoading,
-  );
   const empty =
     !q.isLoading && tracks.length === 0 && albums.length === 0 && artists.length === 0;
 
   return (
-    <Layout breadcrumb="liked" palette={palette}>
+    <Layout>
       <div className="section">
         <div className="section-head">
           <h2>liked songs</h2>
@@ -74,8 +68,8 @@ export function LikedSongs() {
         )}
         {empty && (
           <p className="text-fg-muted text-sm">
-            nothing liked yet — tap the heart in the player, or on an album or
-            artist page.
+            nothing liked yet — tap the thumbs-up in the player, or on an album
+            or artist page.
           </p>
         )}
         {tracks.length > 0 && (
@@ -89,15 +83,7 @@ export function LikedSongs() {
             <h2>liked albums</h2>
             <span className="count tabular">{albums.length}</span>
           </div>
-          <div className="tile-grid">
-            {albums.map((a) => (
-              <AlbumCard
-                key={a.id}
-                album={a}
-                onPlay={() => void playAlbum(a.id)}
-              />
-            ))}
-          </div>
+          <RecordRow albums={albums} label="liked albums" />
         </div>
       )}
 
@@ -107,11 +93,7 @@ export function LikedSongs() {
             <h2>liked artists</h2>
             <span className="count tabular">{artists.length}</span>
           </div>
-          <div className="tile-grid">
-            {artists.map((a) => (
-              <ArtistCard key={a.id} artist={a} />
-            ))}
-          </div>
+          <ArtistStrip artists={artists} label="liked artists" />
         </div>
       )}
     </Layout>

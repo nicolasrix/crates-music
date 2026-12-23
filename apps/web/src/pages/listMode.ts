@@ -16,22 +16,11 @@ export const MODE_LABEL: Record<ListMode, string> = {
 };
 
 /** URL slug for each mode. The "all" mode has no slug — it lives at the
- *  bare section path (e.g. /albums) rather than /albums/all. */
+ *  bare section path (/tracks) rather than /tracks/all. */
 export const MODE_SLUG: Record<ListMode, string> = {
   all: "",
   recent: "recent",
   most_played: "most-played",
-  random: "random",
-};
-
-/** Subsonic getAlbumList2 type. The "frequent" type is the closest thing
- *  to "most played"; it sorts albums by play count. Will be effectively
- *  empty on a fresh install with no scrobbles, which is fine — the page
- *  shows an empty-state message in that case. */
-export const MODE_ALBUM_TYPE: Record<ListMode, string> = {
-  all: "alphabeticalByName",
-  recent: "newest",
-  most_played: "frequent",
   random: "random",
 };
 

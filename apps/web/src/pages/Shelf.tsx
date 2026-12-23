@@ -1,65 +1,51 @@
-// The whole library as record spines. Each album is printed in an ink taken
-// from its cover (color/inks); clicking a spine turns it around, clicking the
-// cover opens its sleeve.
+// Home: the whole library as record spines. Each album is printed in an ink
+// taken from its cover (color/inks); clicking a spine turns it around, clicking
+// the cover opens its sleeve. `?by=` picks the shelf.
 
-import { useQuery } from "@tanstack/react-query";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { listAllAlbums } from "../api/client";
 import type { Album } from "../api/types";
 import { familySwatch } from "../color/inks";
 import { useCoverInks } from "../color/inkStore";
-import { Layout, NavMenuButton } from "../components/Layout";
-import { usePlayer } from "../player/PlayerContext";
-import {
-  defaultFace,
-  packRows,
-  sectionStarts,
-  SHELF_SORTS,
-  sortShelf,
-  type ShelfSort,
-} from "../shelf/shelfLayout";
-import { ShelfRow } from "../shelf/ShelfRow";
-import { usePlayback } from "../sync/usePlayback";
-import { useToast } from "../toast/ToastContext";
+import { Layout } from "../components/Layout";
+import { SiteHead } from "../components/SiteHead";
+import { shelfViewFrom, type ShelfView } from "../recordPages";
+import { Link, useRoute } from "../router";
+import { PackedShelf } from "../shelf/PackedShelf";
+import { PlaylistShelves } from "../shelf/PlaylistShelves";
+import { packRows, sectionStarts, sortShelf } from "../shelf/shelfLayout";
+import { useLibrary } from "../shelf/useLibrary";
+import { useShelfSize } from "../shelf/useShelfSize";
 import { PHONE, useMediaQuery } from "../utils/useMediaQuery";
 
-const NO_ALBUMS: Album[] = [];
 const PHONE_FACE_EVERY = 3;
 
 // Coming back from a sleeve should land on the same spot of the same shelf.
-let remembered: { sort: ShelfSort; query: string; scroll: number } = {
-  sort: "colour",
+let remembered: { view: ShelfView; query: string; scroll: number } = {
+  view: "colour",
   query: "",
   scroll: 0,
 };
 
-const isColourSort = (sort: ShelfSort) => sort === "colour" || sort === "singles";
+const isColourView = (v: ShelfView) => v === "colour" || v === "singles";
+const hasDividers = (v: ShelfView) =>
+  v === "year" || v === "artist" || v === "genre";
+const newSeed = () => Math.floor(Math.random() * 2 ** 31);
+
+const EMPTY: Partial<Record<ShelfView, string>> = {
+  played: "nothing has been played yet.",
+  singles: "no singles in your library.",
+};
 
 export function Shelf() {
-  const albumsQ = useQuery({
-    queryKey: ["albums", "newest", "all"],
-    queryFn: () => listAllAlbums("newest"),
-    staleTime: 60_000,
-  });
-  const albums = albumsQ.data ?? NO_ALBUMS;
+  const { search } = useRoute();
+  const view = shelfViewFrom(search) ?? remembered.view;
+  const { query: albumsQ, albums, byId } = useLibrary();
   const covers = useCoverInks(albums);
   const colouring = covers.read < covers.total;
 
-  const [sort, setSort] = useState(remembered.sort);
   const [query, setQuery] = useState(remembered.query);
-  const [faces, setFaces] = useState<ReadonlyMap<number, string>>(new Map());
-  const { nowPlaying } = usePlayer();
-  const { playAlbum } = usePlayback();
-  const toast = useToast();
+  const [seed, setSeed] = useState(newSeed);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const { width, height } = useShelfSize(rootRef);
@@ -73,80 +59,42 @@ export function Shelf() {
   );
   const rows = useMemo(
     () =>
-      packRows(sortShelf(albums, sort, inkOrder, query), {
-        width,
-        faceSize: height,
-        faceEvery: phone ? PHONE_FACE_EVERY : 1,
-        dividers: sort === "year" || sort === "artist",
-      }),
-    [albums, sort, inkOrder, query, width, height, phone],
+      view === "playlists"
+        ? []
+        : packRows(sortShelf(albums, view, { inkOrder, seed }, query), {
+            width,
+            faceSize: height,
+            faceEvery: phone ? PHONE_FACE_EVERY : 1,
+            dividers: hasDividers(view),
+          }),
+    [albums, view, inkOrder, seed, query, width, height, phone],
   );
   const sections = useMemo(
-    () => (colouring && isColourSort(sort) ? [] : sectionStarts(rows)),
-    [rows, colouring, sort],
+    () => (colouring && isColourView(view) ? [] : sectionStarts(rows)),
+    [rows, colouring, view],
   );
-  // Row numbers mean something else once the shelf is laid out again.
-  useEffect(() => setFaces(new Map()), [sort, query, width, inkOrder]);
 
-  useRememberedScroll(rootRef, rows.length > 0);
+  useShelfScroll(rootRef, view, rows.length > 0 || view === "playlists");
   useEffect(() => {
-    remembered = { ...remembered, sort, query };
-  }, [sort, query]);
+    remembered = { ...remembered, view, query };
+  }, [view, query]);
 
-  const show = (next: { sort?: ShelfSort; query?: string }) => {
-    if (next.sort) setSort(next.sort);
-    if (next.query !== undefined) setQuery(next.query);
+  const filter = (value: string) => {
+    setQuery(value);
     scroller(rootRef)?.scrollTo(0, 0);
   };
-  const play = useCallback(
-    (id: string) => {
-      playAlbum(id).catch(() => toast("couldn’t play that album", { variant: "error" }));
-    },
-    [playAlbum, toast],
-  );
   const jumpTo = (row: number) =>
     rootRef.current?.querySelectorAll(".shelf-row")[row]?.scrollIntoView();
 
-  const ground = nowPlaying
-    ? covers.inkOf({ coverArt: nowPlaying.coverArt, name: "" }).ground
-    : undefined;
-
   return (
-    <Layout bare>
-      <div
-        className="shelf"
-        ref={rootRef}
-        style={(ground ? { "--ground": ground } : {}) as CSSProperties}
-      >
-        <header className="shelf-head">
-          <NavMenuButton />
-          <h1>crates</h1>
-          <div className="shelf-sorts" role="group" aria-label="sort the shelf">
-            {SHELF_SORTS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={s === sort}
-                onClick={() => show({ sort: s })}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-          <input
-            type="search"
-            className="shelf-find"
-            placeholder="find a record"
-            aria-label="find a record"
-            value={query}
-            onChange={(e) => show({ query: e.target.value })}
-          />
-        </header>
-
+    <Layout
+      head={<SiteHead view={view} onFilter={{ value: query, set: filter }} />}
+    >
+      <div className="shelf" ref={rootRef}>
         {sections.length > 1 && (
           <nav className="shelf-jump" aria-label="jump to">
             {sections.map(({ section, row }) =>
-              isColourSort(sort) ? (
+              isColourView(view) ? (
                 <button
                   key={section}
                   type="button"
@@ -165,6 +113,20 @@ export function Shelf() {
           </nav>
         )}
 
+        {query.trim() && (
+          <p className="shelf-note">
+            <Link to={`/search?q=${encodeURIComponent(query.trim())}`}>
+              search songs and artists for “{query.trim()}”
+            </Link>
+          </p>
+        )}
+        {view === "random" && rows.length > 0 && (
+          <p className="shelf-note">
+            <button type="button" onClick={() => setSeed(newSeed())}>
+              shuffle again
+            </button>
+          </p>
+        )}
         {albumsQ.isPending && <p className="shelf-note">loading your records…</p>}
         {albumsQ.isError && (
           <p className="shelf-note">
@@ -174,29 +136,32 @@ export function Shelf() {
             </button>
           </p>
         )}
-        {albumsQ.isSuccess && rows.length === 0 && width > 0 && (
-          <p className="shelf-note">
-            {query ? `no record matches “${query}”.` : "nothing on this shelf yet."}
-          </p>
-        )}
+        {albumsQ.isSuccess &&
+          view !== "playlists" &&
+          rows.length === 0 &&
+          width > 0 && (
+            <p className="shelf-note">
+              {query.trim()
+                ? `no record matches “${query.trim()}”.`
+                : (EMPTY[view] ?? "nothing on this shelf yet.")}
+            </p>
+          )}
         {colouring && (
           <p className="shelf-note" role="status">
             reading the colours of your covers, {covers.read} of {covers.total}
           </p>
         )}
 
-        {rows.map((row, i) => (
-          <ShelfRow
-            key={i}
-            row={row}
-            height={height}
+        {view === "playlists" ? (
+          <PlaylistShelves library={byId} query={query} />
+        ) : (
+          <PackedShelf
+            rows={rows}
             width={width}
-            facing={faces.get(i) ?? defaultFace(row, i, nowPlaying?.albumId)}
+            height={height}
             inkOf={covers.inkOf}
-            onFace={(id) => setFaces((prev) => new Map(prev).set(i, id))}
-            onPlay={play}
           />
-        ))}
+        )}
       </div>
     </Layout>
   );
@@ -205,33 +170,27 @@ export function Shelf() {
 const scroller = (ref: { current: HTMLElement | null }) =>
   ref.current?.closest("main") ?? null;
 
-/** Page width, and a row height that suits the window. */
-function useShelfSize(ref: { current: HTMLElement | null }) {
-  const [size, setSize] = useState({ width: 0, height: 0 });
+/** Returns to the remembered spot when the page opens on the same shelf, and
+ *  starts every other shelf at the top. */
+function useShelfScroll(
+  ref: { current: HTMLElement | null },
+  view: ShelfView,
+  ready: boolean,
+) {
+  const target = useRef(remembered.view === view ? remembered.scroll : 0);
+  const shown = useRef(view);
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => {
-      const width = el.clientWidth;
-      const [low, share, high] = width <= 768 ? [170, 0.25, 230] : [190, 0.295, 330];
-      const height = Math.round(
-        Math.min(high, Math.max(low, window.innerHeight * share)),
-      );
-      setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
-  return size;
-}
-
-function useRememberedScroll(ref: { current: HTMLElement | null }, ready: boolean) {
+    if (shown.current === view) return;
+    shown.current = view;
+    target.current = 0;
+    scroller(ref)?.scrollTo(0, 0);
+  }, [ref, view]);
+  const placed = useRef(false);
   useLayoutEffect(() => {
     const main = scroller(ref);
     if (!main || !ready) return;
-    main.scrollTop = remembered.scroll;
+    if (!placed.current) main.scrollTop = target.current;
+    placed.current = true;
     const save = () => {
       remembered = { ...remembered, scroll: main.scrollTop };
     };

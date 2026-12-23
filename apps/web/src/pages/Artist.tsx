@@ -1,290 +1,226 @@
-// Artist detail. Same shape as Album detail (hero + tinted wash + palette
-// extraction) but with a circular cover, an optional biography blurb, and
-// the artist's albums grid in place of a tracklist.
+// An artist, laid out like a sleeve: photo edge to edge, most played songs,
+// then every record on a shelf of its own.
 
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play } from "lucide-react";
-import { useMemo, useState } from "react";
-import { coverArtUrl, getAlbum, getArtist, listArtists } from "../api/client";
-import { fetchSimilarArtists } from "../api/recommend";
-import { AlbumCard } from "../components/AlbumCard";
-import { ArtistHeroCard } from "../components/ArtistHeroCard";
-import { ArtistTable } from "../components/ArtistTable";
+import { useMemo, useRef, useState } from "react";
+
+import { getAlbum, getArtist } from "../api/client";
+import type { Album, Artist as ArtistType } from "../api/types";
+import { useCoverInk, useCoverInks } from "../color/inkStore";
+import { ArtistRowMenu } from "../components/ArtistRowMenu";
 import { Cover } from "../components/Cover";
 import { EntityRating } from "../components/EntityRating";
-import { HeroBackdrop } from "../components/HeroBackdrop";
 import { Layout } from "../components/Layout";
-import { TrackTable } from "../components/TrackTable";
-import { useCoverPalette } from "../components/ArtworkPalette";
+import { RecordNav } from "../components/RecordNav";
+import { usePlayer } from "../player/PlayerContext";
+import { ArtistStrip } from "../shelf/ArtistStrip";
+import { PackedShelf } from "../shelf/PackedShelf";
+import { recordStyle } from "../shelf/recordStyle";
+import { discography, packRows } from "../shelf/shelfLayout";
+import { TrackList } from "../shelf/TrackList";
+import { useShelfSize } from "../shelf/useShelfSize";
+import { useSimilarArtists } from "../shelf/useSimilar";
 import {
   artistSongsQuery,
   artistTracksFrom,
   mostPlayedForArtist,
 } from "../sync/artistTracks";
 import { usePlayback } from "../sync/usePlayback";
-import type { Artist as ArtistType } from "../api/types";
+import { useToast } from "../toast/ToastContext";
+
+const NO_ALBUMS: Album[] = [];
+const MOST_PLAYED = 10;
+/** Albums whose songs stand in for the artist when looking for similar ones. */
+const SEED_ALBUMS = 3;
 
 export function Artist({ id }: { id: string }) {
-  const q = useQuery({
-    queryKey: ["artist", id],
-    queryFn: () => getArtist(id),
-  });
-  const cover = coverArtUrl(q.data?.artist.coverArt, 600, q.data?.artist.name);
-  const palette = useCoverPalette(cover);
-  const { playList, playAlbum } = usePlayback();
-  const queryClient = useQueryClient();
-  const [playPending, setPlayPending] = useState(false);
-
-  if (q.isLoading) {
+  const q = useQuery({ queryKey: ["artist", id], queryFn: () => getArtist(id) });
+  if (q.data) {
     return (
-      <Layout palette={null}>
-        <div className="section">
-          <p className="text-fg-muted text-sm">loading…</p>
-        </div>
+      <Layout head={null}>
+        <ArtistPage
+          key={id}
+          artist={q.data.artist}
+          albums={q.data.albums ?? NO_ALBUMS}
+          biography={q.data.biography}
+        />
       </Layout>
     );
   }
-  if (q.error || !q.data) {
-    return (
-      <Layout palette={null}>
-        <div className="section">
-          <p className="text-danger text-sm">
-            error: {(q.error as Error | undefined)?.message ?? "not found"}
-          </p>
-        </div>
-      </Layout>
-    );
-  }
-
-  const { artist, albums, biography } = q.data;
-
-  async function playArtist() {
-    setPlayPending(true);
-    try {
-      // Top songs first, discography order as the fallback — the rule
-      // lives in sync/artistTracks so the artist ⋯ menus play the same
-      // thing this button does.
-      const tracks = await artistTracksFrom(queryClient, artist.name, albums);
-      if (tracks.length > 0) playList(tracks, 0, { kind: "artist", id: artist.id });
-    } finally {
-      setPlayPending(false);
-    }
-  }
-
   return (
-    <Layout breadcrumb={`artists · ${artist.name}`} palette={palette}>
-      <div className="hero">
-        <HeroBackdrop url={cover} />
-        <div className="cover-lg is-circle">
-          <Cover
-            coverArt={artist.coverArt}
-            seed={artist.name}
-            size={600}
-            alt={artist.name}
-            loading="eager"
-          />
-        </div>
-        <div className="meta-stack">
-          <div className="kind">artist</div>
-          <h1>{artist.name}</h1>
-          <div className="sub">
-            {artist.albumCount != null && (
-              <span>
-                {artist.albumCount} album{artist.albumCount === 1 ? "" : "s"}
-              </span>
-            )}
-          </div>
-          {biography && (
-            <p className="text-art-mute text-sm max-w-2xl mt-2">{biography}</p>
-          )}
-          <div className="actions">
-            <button
-              className="play-disc"
-              onClick={() => void playArtist()}
-              disabled={playPending || albums.length === 0}
-              aria-label="play artist"
-              title="play artist (top tracks)"
-            >
-              <Play size={20} fill="currentColor" strokeWidth={0} />
-            </button>
-            <EntityRating kind="artist" id={artist.id} />
-          </div>
-        </div>
-      </div>
-
-      <MostPlayedSection artist={artist} />
-
-      <div className="section">
-        <div className="section-head">
-          <h2>albums</h2>
-          {albums.length > 0 && (
-            <span className="count tabular">{albums.length}</span>
-          )}
-        </div>
-        {albums.length === 0 ? (
-          <p className="text-fg-muted text-sm">no albums.</p>
-        ) : (
-          <div className="tile-grid">
-            {albums.map((a) => (
-              <AlbumCard
-                key={a.id}
-                album={a}
-                onPlay={() => void playAlbum(a.id)}
-              />
-            ))}
-          </div>
+    <Layout head={null}>
+      <div className="record is-empty">
+        <RecordNav />
+        <h1>{q.isError ? "can’t find this artist" : "loading…"}</h1>
+        {q.isError && (
+          <button
+            type="button"
+            className="record-play"
+            onClick={() => void q.refetch()}
+          >
+            try again
+          </button>
         )}
       </div>
-
-      <SimilarArtistsSection
-        seedArtistId={artist.id}
-        seedAlbumIds={albums.map((a) => a.id)}
-      />
     </Layout>
   );
 }
 
-// The artist's own chart, ranked by *our* play counts — not the
-// Last.fm-derived getTopSongs the hero's play button uses. Collapsed to
-// MOST_PLAYED_COLLAPSED rows so it introduces the artist without pushing
-// the discography below the fold; expandable to MOST_PLAYED_MAX, which
-// is where a per-artist chart stops being interesting and starts being
-// the discography again.
-//
-// Hidden entirely for a never-played artist rather than rendered empty —
-// same "no dead empty block" rule as similar artists below. That's the
-// common case on a fresh library, so it must degrade quietly.
-const MOST_PLAYED_COLLAPSED = 5;
-const MOST_PLAYED_MAX = 10;
-
-function MostPlayedSection({ artist }: { artist: ArtistType }) {
+function ArtistPage({
+  artist,
+  albums,
+  biography,
+}: {
+  artist: ArtistType;
+  albums: Album[];
+  biography: string | undefined;
+}) {
+  const ink = useCoverInk(artist.coverArt, artist.name);
+  const { nowPlaying } = usePlayer();
   const { playList } = usePlayback();
-  const [expanded, setExpanded] = useState(false);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [starting, setStarting] = useState(false);
+  const source = { kind: "artist", id: artist.id };
 
-  // A failed fetch leaves `data` undefined, which collapses to the
-  // never-played case below — the section hides rather than reporting
-  // on the state of Navidrome's search index.
-  const q = useQuery(artistSongsQuery(artist.name));
-
-  // Ranked once at MOST_PLAYED_MAX, then sliced for display: expanding
-  // must not re-sort, or a row could move under the user's cursor.
-  const ranked = useMemo(
-    () => mostPlayedForArtist(q.data ?? [], artist, MOST_PLAYED_MAX),
-    [q.data, artist],
+  // Our own play counts, not Last.fm's chart. Empty for an artist nobody has
+  // played yet, and then the page simply goes straight to the records.
+  const songsQ = useQuery(artistSongsQuery(artist.name));
+  const songs = useMemo(
+    () => mostPlayedForArtist(songsQ.data ?? [], artist, MOST_PLAYED),
+    [songsQ.data, artist],
   );
-  const shown = expanded ? ranked : ranked.slice(0, MOST_PLAYED_COLLAPSED);
 
-  if (ranked.length === 0) return null;
+  async function play() {
+    setStarting(true);
+    try {
+      const tracks = await artistTracksFrom(queryClient, artist.name, albums);
+      if (tracks.length > 0) playList(tracks, 0, source);
+      else toast("no songs to play", { variant: "error" });
+    } finally {
+      setStarting(false);
+    }
+  }
 
   return (
-    <div className="section">
-      <div className="section-head">
-        <h2>most played</h2>
-        {ranked.length > MOST_PLAYED_COLLAPSED && (
-          <button
-            type="button"
-            className="section-more"
-            onClick={() => setExpanded((v) => !v)}
-          >
-            {expanded ? "show less" : `show all ${ranked.length}`}
-          </button>
-        )}
+    <div className="record" style={recordStyle(ink, artist.name)}>
+      <div className="record-top">
+        <div className="record-cover">
+          <Cover
+            coverArt={artist.coverArt}
+            seed={artist.name}
+            size={1200}
+            alt={artist.name}
+            loading="eager"
+          />
+        </div>
+        <div className="record-side">
+          <RecordNav />
+          <h1>{artist.name}</h1>
+          <p className="record-by">{span(albums)}</p>
+          {biography && <Biography text={biography} />}
+          <div className="record-tools">
+            <button
+              type="button"
+              className="record-play"
+              disabled={starting || albums.length === 0}
+              onClick={() => void play()}
+            >
+              <Play size={20} fill="currentColor" strokeWidth={0} />
+              play this artist
+            </button>
+            <EntityRating kind="artist" id={artist.id} />
+            <ArtistRowMenu artist={artist} />
+          </div>
+          {songs.length > 0 && (
+            <>
+              <h2>most played</h2>
+              <TrackList
+                tracks={songs}
+                playingId={nowPlaying?.id}
+                ranked
+                onPlay={(i) => playList(songs, i, source)}
+              />
+            </>
+          )}
+        </div>
       </div>
-      {/* showAlbum: these rows span the discography, so the album is
-          worth a column — and it's the same flag that makes the "#"
-          cell show list rank instead of the album track number, which
-          is what a chart wants. */}
-      <TrackTable
-        tracks={shown}
-        showAlbum
-        showPlayCount
-        onPlay={(i) => playList(shown, i, { kind: "artist", id: artist.id })}
-      />
+      <Records albums={albums} />
+      <Similar artist={artist} albums={albums} />
     </div>
   );
 }
 
-// "similar artists" for an artist page. The CLAP recommender keys off
-// *tracks*, so we hydrate the first SAMPLE_ALBUMS albums (cache-shared
-// with /albums/:id, so mostly free on warm nav) and feed their track
-// ids as seeds. Section is hidden entirely when nothing comes back —
-// matches the Album page's "no dead empty block" rule.
-const SIMILAR_N = 8;
-const SAMPLE_ALBUMS = 3;
-const TOP_HERO = 3;
+/** "12 records, 1994 to 2016". */
+function span(albums: readonly Album[]): string {
+  const count = `${albums.length} ${albums.length === 1 ? "record" : "records"}`;
+  const years = albums.flatMap((a) => a.year || []);
+  if (years.length === 0) return count;
+  const [from, to] = [Math.min(...years), Math.max(...years)];
+  return from === to ? `${count}, ${from}` : `${count}, ${from} to ${to}`;
+}
 
-function SimilarArtistsSection({
-  seedArtistId,
-  seedAlbumIds,
+function Biography({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button
+      type="button"
+      className={`record-bio ${open ? "is-open" : ""}`}
+      aria-expanded={open}
+      onClick={() => setOpen((v) => !v)}
+    >
+      {text}
+    </button>
+  );
+}
+
+function Records({ albums }: { albums: readonly Album[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { width, height } = useShelfSize(ref);
+  const { inkOf } = useCoverInks(albums);
+  const rows = useMemo(
+    () =>
+      packRows(discography(albums), {
+        width,
+        faceSize: height,
+        faceEvery: 1,
+        dividers: false,
+      }),
+    [albums, width, height],
+  );
+  return (
+    <section className="shelf is-part" ref={ref} aria-label="records">
+      <PackedShelf rows={rows} width={width} height={height} inkOf={inkOf} />
+    </section>
+  );
+}
+
+function Similar({
+  artist,
+  albums,
 }: {
-  seedArtistId: string;
-  seedAlbumIds: readonly string[];
+  artist: ArtistType;
+  albums: readonly Album[];
 }) {
-  const sampledIds = seedAlbumIds.slice(0, SAMPLE_ALBUMS);
-  const albumDetailQs = useQueries({
-    queries: sampledIds.map((id) => ({
-      queryKey: ["album", id],
-      queryFn: () => getAlbum(id),
+  const seeds = useQueries({
+    queries: albums.slice(0, SEED_ALBUMS).map((a) => ({
+      queryKey: ["album", a.id],
+      queryFn: () => getAlbum(a.id),
       staleTime: 5 * 60_000,
     })),
   });
-  const albumsReady =
-    albumDetailQs.length > 0 && albumDetailQs.every((q) => !q.isLoading);
-  const seedTrackIds = useMemo(
-    () => albumDetailQs.flatMap((q) => (q.data?.tracks ?? []).map((t) => t.id)),
-    [albumDetailQs],
+  const ready = seeds.every((s) => !s.isPending);
+  const similar = useSimilarArtists(
+    ready ? seeds.flatMap((s) => s.data?.tracks.map((t) => t.id) ?? []) : [],
+    artist.id,
+    artist.id,
   );
-  const hasSeeds = albumsReady && seedTrackIds.length > 0;
-
-  const artistsQ = useQuery({
-    queryKey: ["similar-artists-for-artist", seedArtistId, sampledIds.join(",")],
-    queryFn: () =>
-      fetchSimilarArtists({
-        seedTrackIds,
-        excludeArtistIds: [seedArtistId],
-        n: SIMILAR_N,
-      }),
-    enabled: hasSeeds,
-    staleTime: 5 * 60_000,
-  });
-
-  // Hydrate artist ids via the cached registry — same pattern as Album's
-  // SimilarSection and /search.
-  const knownArtistsQ = useQuery({
-    queryKey: ["artists"],
-    queryFn: listArtists,
-    enabled: hasSeeds,
-    staleTime: 5 * 60_000,
-  });
-  const artistById = useMemo(() => {
-    const map = new Map<string, ArtistType>();
-    for (const a of knownArtistsQ.data ?? []) map.set(a.id, a);
-    return map;
-  }, [knownArtistsQ.data]);
-  const hydratedArtists = useMemo<ArtistType[]>(
-    () =>
-      (artistsQ.data?.results ?? [])
-        .map((r) => artistById.get(r.artist_id))
-        .filter((a): a is ArtistType => a !== undefined),
-    [artistsQ.data, artistById],
-  );
-
-  if (!hasSeeds || artistsQ.isLoading) return null;
-  if (hydratedArtists.length === 0) return null;
-
+  if (similar.length === 0) return null;
   return (
-    <div className="section">
-      <div className="section-head">
-        <h2>similar artists</h2>
-      </div>
-      <div className="hero-strip">
-        {hydratedArtists.slice(0, TOP_HERO).map((a) => (
-          <ArtistHeroCard key={a.id} artist={a} />
-        ))}
-      </div>
-      {hydratedArtists.length > TOP_HERO && (
-        <ArtistTable artists={hydratedArtists.slice(TOP_HERO)} />
-      )}
-    </div>
+    <section className="record-more">
+      <h2>sounds like</h2>
+      <ArtistStrip artists={similar} label="similar artists" />
+    </section>
   );
 }

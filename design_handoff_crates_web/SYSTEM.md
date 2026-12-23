@@ -49,6 +49,7 @@ This design system describes the visual language for the React web client (and i
 - **Audience:** an audience of one (you). Built for the owner-operator who runs their own Navidrome, doesn't want a subscription, and reads stack traces for fun.
 - **Voice:** lowercase, plainspoken, slightly engineer-y. Confident without selling.
 - **Aesthetic anchors:** record sleeves, library-card catalogs, terminal UIs, the inside of an audio interface. *Not* Spotify. *Not* iOS skeumorphism.
+- **Superseded for the web app (2026-12):** layout, type and colour now follow the shelf design: condensed lettering, square corners, pages printed in their cover's inks. See "Shelf, records and the shared look" in `docs/components/web.md`. The rest of this document still describes voice and icons.
 - **Color philosophy:** colorful on purpose, and the color always comes from the music. Every album/artist/playlist page extracts a palette from its cover and lets it fill the hero, the page wash and the cards. The working chrome (sidebar, tables, diagnostics) stays neutral, so the color has something to stand out against.
 
 ---

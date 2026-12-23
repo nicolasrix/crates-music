@@ -80,15 +80,15 @@ function TracksAll() {
   }, [q.hasNextPage]);
 
   return (
-    <Layout breadcrumb={`tracks · ${MODE_LABEL.all}`}>
+    <Layout>
       <div className="section">
         <div className="section-head">
-          <h2>{MODE_LABEL.all} tracks</h2>
+          <h2>{MODE_LABEL.all} songs</h2>
           {tracks.length > 0 && (
             <span className="count tabular">{tracks.length} loaded</span>
           )}
         </div>
-        <p className="lead">every track in your library.</p>
+        <p className="lead">every song in your library.</p>
         {q.isLoading && <p className="text-fg-muted text-sm">loading…</p>}
         {q.error && (
           <p className="text-danger text-sm">
@@ -138,10 +138,10 @@ function TracksHighlight({ mode }: { mode: Exclude<ListMode, "all"> }) {
         : "tracks you've listened to most.";
 
   return (
-    <Layout breadcrumb={`tracks · ${MODE_LABEL[mode]}`}>
+    <Layout>
       <div className="section">
         <div className="section-head">
-          <h2>{MODE_LABEL[mode]} tracks</h2>
+          <h2>{MODE_LABEL[mode]} songs</h2>
           {q.data && <span className="count tabular">{q.data.length}</span>}
         </div>
         <p className="lead">{lead}</p>
