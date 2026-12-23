@@ -10,6 +10,7 @@ pub mod app;
 pub mod auth;
 pub mod auto_projection;
 pub mod config;
+pub mod covers;
 pub mod diagnostics;
 pub mod discovery;
 pub mod embedder;

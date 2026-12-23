@@ -6,7 +6,7 @@
 //! pools are per-process, not per-request.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Instant;
 
 use music_cache::Cache;
@@ -29,6 +29,7 @@ use tokio::sync::Semaphore;
 use music_recommend::LyricsStore;
 
 use crate::config::Config;
+use crate::covers::CoverStore;
 use crate::diagnostics::TraceStore;
 use crate::embedder::EmbedderHandle;
 use crate::lyrics::LyricsResolver;
@@ -154,6 +155,8 @@ struct Inner {
     /// that work and race on the persisted transform. `try_acquire`
     /// turns a second concurrent request into a fast 429.
     refit_gate: Arc<Semaphore>,
+    /// Larger album covers. Empty while `[covers]` is off.
+    covers: OnceLock<CoverStore>,
 }
 
 impl AppState {
@@ -227,8 +230,20 @@ impl AppState {
                 login_limiter: LoginLimiter::default(),
                 public_oauth_limiter: RateLimiter::default(),
                 refit_gate: Arc::new(Semaphore::new(1)),
+                covers: OnceLock::new(),
             }),
         }
+    }
+
+    /// Turn cover replacement on. Called at most once, at boot.
+    pub fn attach_covers(&self, store: CoverStore) {
+        if self.inner.covers.set(store).is_err() {
+            tracing::warn!("covers: store attached twice; keeping the first");
+        }
+    }
+
+    pub fn covers(&self) -> Option<&CoverStore> {
+        self.inner.covers.get()
     }
 
     pub fn login_limiter(&self) -> &LoginLimiter {

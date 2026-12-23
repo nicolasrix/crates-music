@@ -78,6 +78,17 @@ each field is omitted individually when its env var is unset.
 
 The [discovery] section follows the same rule: emitted when any DISCOVERY_*
 key is set, each field omitted individually when unset.
+
+    COVERS_ENABLED                      (bool; gateway default false — find and
+                                         serve larger copies of small album
+                                         covers; sends artist and album names
+                                         to Apple, Deezer and MusicBrainz)
+    COVERS_EXTERNAL_LOOKUP              (bool; gateway default true — false
+                                         keeps serving covers already found
+                                         but looks up no more)
+    COVERS_INTERVAL_SECONDS             (int > 0; gateway default 3600)
+
+The [covers] section follows the same rule.
 """
 
 from __future__ import annotations
@@ -266,6 +277,12 @@ def build_config(env: Mapping[str, str]) -> str:
         env, "DISCOVERY_RECENT_ALBUMS", positive=True
     )
 
+    # Optional [covers] section — larger album covers. Off by default
+    # gateway-side because the lookup leaves the LAN.
+    covers_enabled = _parse_bool(env, "COVERS_ENABLED")
+    covers_external = _parse_bool(env, "COVERS_EXTERNAL_LOOKUP")
+    covers_interval = _parse_int(env, "COVERS_INTERVAL_SECONDS", positive=True)
+
     parts: list[str] = []
 
     parts.append("[server]")
@@ -379,6 +396,20 @@ def build_config(env: Mapping[str, str]) -> str:
     if discovery_lines:
         parts.append("[discovery]")
         parts.extend(discovery_lines)
+        parts.append("")
+
+    covers_lines: list[str] = []
+    if covers_enabled is not None:
+        covers_lines.append(f"enabled = {'true' if covers_enabled else 'false'}")
+    if covers_external is not None:
+        covers_lines.append(
+            f"external_lookup = {'true' if covers_external else 'false'}"
+        )
+    if covers_interval is not None:
+        covers_lines.append(f"interval_seconds = {covers_interval}")
+    if covers_lines:
+        parts.append("[covers]")
+        parts.extend(covers_lines)
         parts.append("")
 
     return "\n".join(parts) + "\n"

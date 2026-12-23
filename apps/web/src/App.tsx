@@ -39,6 +39,7 @@ import { AboutPanel } from "./settings/panels/AboutPanel";
 import { AccountPanel } from "./settings/panels/AccountPanel";
 import { AppearancePanel } from "./settings/panels/AppearancePanel";
 import { AutoplayPanel } from "./settings/panels/AutoplayPanel";
+import { CoversPanel } from "./settings/panels/CoversPanel";
 import { GuestsPanel } from "./settings/panels/GuestsPanel";
 import { PlaybackPanel } from "./settings/panels/PlaybackPanel";
 import { StoragePanel } from "./settings/panels/StoragePanel";
@@ -180,6 +181,7 @@ const SETTINGS_PANELS: Record<string, ComponentType> = {
   appearance: AppearancePanel,
   autoplay: AutoplayPanel,
   storage: StoragePanel,
+  covers: CoversPanel,
   about: AboutPanel,
   recommender: Recommender,
   listening: Listening,

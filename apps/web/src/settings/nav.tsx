@@ -14,6 +14,7 @@ import {
   Boxes,
   Gauge,
   HardDrive,
+  Image,
   Info,
   KeyRound,
   ListMusic,
@@ -66,6 +67,8 @@ export const SETTINGS_NAV: readonly SettingsGroup[] = [
     title: "storage",
     items: [
       { id: "storage", label: "offline & cache", kind: "config", icon: <HardDrive {...ICON} /> },
+      // Admin-only, hence "observe": it reads /v1/admin/covers.
+      { id: "covers", label: "covers", kind: "observe", icon: <Image {...ICON} /> },
       { id: "ingest", label: "ingest", kind: "observe", icon: <Boxes {...ICON} /> },
     ],
   },

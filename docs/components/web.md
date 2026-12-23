@@ -2,7 +2,7 @@
 
 **Path:** `apps/web/`
 **Type:** Vite + React 19 single-page app, installable as a PWA
-**Test count:** 523 (Vitest, 56 files)
+**Test count:** 528 (Vitest, 57 files)
 
 The browser client — and, installed to a phone's home screen as a
 PWA, *the* mobile client (native mobile was retired; see
@@ -119,6 +119,8 @@ Config panels: `Account`, `Guests` (guest-code management),
 `Playback` (streaming/download quality + the per-device audio-output
 toggle), `Appearance` (theme), `Autoplay` (tethered-drift params),
 `Storage` (cache budgets), `About`, and the admin-only `UsersAdmin`.
+`Covers` (doubtful larger covers side by side, plus undo for replaced
+ones) is filed as an observe panel because its endpoint is admin-only.
 Observe (diagnostics) panels are admin-only and fail closed: while
 `whoami` is still resolving, a deep-linked observe panel shows the
 default panel, never the reverse.

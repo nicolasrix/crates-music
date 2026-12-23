@@ -982,6 +982,32 @@ catalog can't be read (retryable). The sweep is synchronous — expect a
 few seconds on a ~10⁴-track library — but *embedding* the queued tracks
 happens in the background afterwards, at roughly 3.5 s/track.
 
+#### `GET /v1/admin/covers`
+
+What the larger-cover lookup did. `counts` covers every examined album;
+`covers` lists those with a replacement, decided or not.
+
+```json
+{"enabled": true, "counts": {"auto": 25, "review": 3, "none": 10, "fine": 2},
+ "covers": [{"album_id": "…", "name": "…", "artist": "…", "status": "review",
+             "cover_art": "al-…", "current": [500, 448], "new": [1200, 1200],
+             "provider": "Deezer", "title": "…"}]}
+```
+
+`status`: `auto` (in use), `review` (waiting for a decision), `approved`,
+`rejected`. In `counts` also `fine` (large already), `none` (nothing
+better) and `retry` (a catalogue was unreachable). Answers
+`"enabled": false` while `[covers]` is off; the routes below 404 then.
+
+#### `POST /v1/admin/covers/:album_id`
+
+Body `{"use": "new"}` or `{"use": "current"}`. Also undoes an automatic
+replacement. `204`, or `404` when the album has no replacement.
+
+#### `GET /v1/admin/covers/:album_id/{current|new}`
+
+One side of the comparison, as an image.
+
 ### Diagnostics
 
 Authenticated read-mostly endpoints under `/v1/diagnostics/*` that

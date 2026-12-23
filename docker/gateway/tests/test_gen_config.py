@@ -612,3 +612,23 @@ def test_autoplay_rejects_negative() -> None:
     env = _minimum_env() | {"RECOMMEND_EXPLORE_TEMPERATURE": "-0.1"}
     with pytest.raises(ConfigError, match="non-negative"):
         build_config(env)
+
+
+# --- [covers] section -----------------------------------------------------
+
+
+def test_covers_section_omitted_when_unset() -> None:
+    assert "covers" not in tomllib.loads(build_config(_minimum_env()))
+
+
+def test_covers_knobs_emitted_when_set() -> None:
+    env = _minimum_env() | {
+        "COVERS_ENABLED": "true",
+        "COVERS_EXTERNAL_LOOKUP": "false",
+        "COVERS_INTERVAL_SECONDS": "7200",
+    }
+    assert tomllib.loads(build_config(env))["covers"] == {
+        "enabled": True,
+        "external_lookup": False,
+        "interval_seconds": 7200,
+    }

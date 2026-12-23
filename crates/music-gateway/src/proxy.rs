@@ -337,6 +337,16 @@ async fn cover_art_proxy(
     let cover_id = parse_cover_art_id(client_query).unwrap_or_default();
     let placeholder_seed = parse_cover_art_seed(client_query).unwrap_or_else(|| cover_id.clone());
 
+    // A larger copy of this album's cover, when one was found and is in use.
+    let size = query_value(client_query, "size").and_then(|s| s.parse().ok());
+    if let Some(entry) = crate::covers::serve::replacement(state, &cover_id, size, ttl).await {
+        tracing::Span::current().record("outcome", "replacement");
+        if if_none_match == Some(entry.etag.as_str()) {
+            return Ok(not_modified(&entry.etag));
+        }
+        return Ok(serve_cover_from_cache(&entry));
+    }
+
     if let Some(entry) = state
         .cache()
         .get(&key)
@@ -509,6 +519,22 @@ async fn cover_art_proxy(
         .cloned()
         .unwrap_or_else(|| HeaderValue::from_static("application/octet-stream"));
     Ok(serve_cover_from_cache_with_ct(&entry, &content_type))
+}
+
+/// The cover exactly as Navidrome holds it: original size, no replacement, no
+/// cache. `None` when there is none or Navidrome can't be reached.
+pub(crate) async fn original_cover(state: &AppState, cover_id: &str) -> Option<Bytes> {
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("id", cover_id)
+        .finish();
+    let url = build_upstream_url(state.config(), "getCoverArt", &query).ok()?;
+    let response = buffered_get(state, url).send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let headers = response.headers().clone();
+    let body = response.bytes().await.ok()?;
+    (!body.is_empty() && !is_subsonic_json_error(&headers, &body)).then_some(body)
 }
 
 /// Decide whether a body identified by `etag` is one of Navidrome's
@@ -950,7 +976,7 @@ fn serve_cover_from_cache_with_cc(
 /// formats Navidrome actually returns (PNG, JPEG, WebP) and our own SVG
 /// fallback. Conservative: anything unrecognised becomes
 /// `application/octet-stream` rather than guessing.
-fn guess_image_content_type(body: &[u8]) -> HeaderValue {
+pub(crate) fn guess_image_content_type(body: &[u8]) -> HeaderValue {
     if body.starts_with(b"\x89PNG\r\n\x1a\n") {
         HeaderValue::from_static("image/png")
     } else if body.starts_with(&[0xFF, 0xD8, 0xFF]) {
@@ -1085,6 +1111,12 @@ fn cover_art_cache_key(client_query: &str) -> String {
         }
     }
     format!("getCoverArt|id={id}|size={size}")
+}
+
+fn query_value(client_query: &str, name: &str) -> Option<String> {
+    url::form_urlencoded::parse(client_query.as_bytes())
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.into_owned())
 }
 
 fn parse_cover_art_id(client_query: &str) -> Option<String> {
