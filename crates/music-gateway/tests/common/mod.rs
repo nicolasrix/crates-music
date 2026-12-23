@@ -9,7 +9,7 @@ use std::sync::Arc;
 use music_cache::Cache;
 use music_gateway::Config;
 use music_gateway::config::{
-    CacheConfig, DiscoveryConfig, LyricsConfig, OauthConfig, RecommendConfig, ServerConfig,
+    CacheConfig, CoversConfig, DiscoveryConfig, LyricsConfig, OauthConfig, RecommendConfig, ServerConfig,
     UpstreamConfig,
 };
 use music_gateway::diagnostics::TraceStore;
@@ -93,6 +93,7 @@ pub fn test_config_with_upstream(url: &str, username: &str, password: &str) -> C
             external_lookup: false,
             ..LyricsConfig::default()
         },
+        covers: CoversConfig::default(),
     }
 }
 

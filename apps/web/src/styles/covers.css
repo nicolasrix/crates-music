@@ -1,0 +1,36 @@
+/* Settings → covers: comparing a found cover with the current one. */
+.cover-pairs,
+.cover-group ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.cover-pairs { gap: var(--space-6); grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
+.cover-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.cover-pair figure { margin: 0; min-width: 0; }
+.cover-pair img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--surface-2); }
+.cover-pair figcaption { padding-top: 6px; font-size: var(--text-sm); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.cover-names { margin: 8px 0 0; overflow-wrap: anywhere; }
+.cover-pairs small { color: var(--fg-muted); overflow-wrap: anywhere; }
+.cover-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cover-actions button,
+.cover-group button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.cover-actions button:first-child { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.cover-actions button:disabled,
+.cover-group button:disabled { opacity: 0.5; cursor: default; }
+.cover-group { margin-top: var(--space-6); }
+.cover-heading,
+.cover-group summary { font-family: var(--font-display); font-size: 28px; font-weight: 800; line-height: 1.1; }
+.cover-heading { margin: var(--space-6) 0 var(--space-3); }
+.cover-group summary { padding: 8px 0; cursor: pointer; }
+.cover-group ul { gap: var(--space-5) var(--space-4); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); padding-top: var(--space-3); }
+.cover-group li { display: flex; flex-direction: column; align-items: flex-start; }
+.cover-tile { width: 100%; aspect-ratio: 1; overflow: hidden; }
+.cover-tile > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cover-group .cover-names { flex: 1; padding-bottom: 8px; font-size: var(--text-sm); }
+.cover-group .cover-names b { display: block; }

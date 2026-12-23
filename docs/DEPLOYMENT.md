@@ -209,6 +209,8 @@ docker run --rm -v cratesmusic_gw-data:/data alpine \
   rebuilt at boot. ⚠️ **Must be wiped when the embedding dim changes
   (512↔768)** — see the dim-change warning below.
 - `gateway-state.traces.sqlite` — diagnostics ring, write-only-recent.
+- `gateway-state.covers.sqlite` — larger album covers. Looked up again if
+  lost; only your own accept/reject choices would have to be repeated.
 - `audio/` — transcoded-stream cache. Regrows from Navidrome.
 
 > ⚠️ **ANN wipe on embedding-dim change (512↔768).** Changing the

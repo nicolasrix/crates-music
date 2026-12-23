@@ -11,6 +11,8 @@ use anyhow::{Context, Result};
 use axum_server::tls_rustls::RustlsConfig;
 use clap::Parser;
 use music_cache::Cache;
+use music_gateway::covers::providers::Providers;
+use music_gateway::covers::{CoverScout, CoverStore, spawn_cover_scout};
 use music_gateway::auto_projection::spawn_auto_projection_task;
 use music_gateway::diagnostics::{TraceLayer, TraceStore, spawn_drainer};
 use music_gateway::embedder::{EmbedderHandle, boot_probe};
@@ -76,6 +78,21 @@ enum Command {
         #[arg(long)]
         password: Option<String>,
     },
+}
+
+/// Open the cover store next to the state DB, serve from it, and start the
+/// background lookup.
+async fn start_covers(state: &AppState) -> Result<()> {
+    let path = state.config().oauth.state_db.with_extension("covers.sqlite");
+    let store = CoverStore::open(&path)
+        .await
+        .with_context(|| format!("opening covers DB at {}", path.display()))?;
+    state.attach_covers(store.clone());
+    let cfg = &state.config().covers;
+    let scout = CoverScout::new(state.clone(), store, Providers::new(cfg)?)?;
+    let lookup = spawn_cover_scout(scout, cfg).is_some();
+    tracing::info!(lookup, "covers: serving larger covers where available");
+    Ok(())
 }
 
 #[tokio::main]
@@ -308,6 +325,15 @@ async fn main() -> Result<()> {
             None
         }
     };
+
+    // Larger album covers. Off unless configured, because the lookup sends
+    // album names to public catalogues. A failure costs sharper covers, not
+    // the gateway.
+    if state.config().covers.enabled
+        && let Err(e) = start_covers(&state).await
+    {
+        tracing::error!(error = %format!("{e:#}"), "covers: not started; serving original covers");
+    }
 
     let router = build_router(state);
 

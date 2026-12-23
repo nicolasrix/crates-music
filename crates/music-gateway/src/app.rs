@@ -95,6 +95,12 @@ pub fn build_router(state: AppState) -> Router {
             post(admin::invalidate_covers),
         )
         .route("/v1/admin/discovery/scan", post(admin::discovery_scan))
+        .route("/v1/admin/covers", get(crate::covers::handlers::list))
+        .route("/v1/admin/covers/:album_id", post(crate::covers::handlers::decide))
+        .route(
+            "/v1/admin/covers/:album_id/:which",
+            get(crate::covers::handlers::image),
+        )
         .route(
             "/v1/admin/users",
             get(crate::users::list_users).post(crate::users::create_user),

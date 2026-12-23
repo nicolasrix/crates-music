@@ -45,6 +45,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 rodio = { version = "0.20", default-features = false, features = ["symphonia-all"] }
 futures-util = "0.3"
 async-trait = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 fst = { version = "0.4", features = ["levenshtein"] }
 
 # terminal UI (CLI interactive mode)
@@ -96,6 +97,12 @@ must_use_candidate = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 doc_markdown = "allow"  # fights legitimate proper nouns: Subsonic, OpenSubsonic, CLAP, etc.
+
+# Debug-built image decoding is ~30x slower, enough to time tests out.
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
 
 [profile.release]
 lto = "thin"

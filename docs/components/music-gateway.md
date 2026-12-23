@@ -320,6 +320,34 @@ playlists are copied into the owner (`user_id=1`) once by
 reads through the verbatim `/rest/*` proxy and writes through the new
 endpoints, so it needs only a gateway bearer.
 
+## Covers (`covers/`)
+
+Album covers are often 300–600 px; the record page asks for 1200. With
+`[covers]` on, the gateway looks for a larger copy of **the same picture**
+and serves it from `/rest/getCoverArt`. Navidrome and the music files are
+never written to.
+
+- `matching.rs` — the decision, pure image maths on a 32×32 reduction.
+  Needs both a brightness correlation ≥ 0.96 and a mean colour difference
+  ≤ 20/255: two volumes of a series can share a drawing in different
+  colours and pass the first alone. The file must also be ≥ 1200 px **and** hold more detail than
+  the current cover, which rejects enlarged small files. Correlation
+  0.80–0.96, or the wrong colour, goes to a person (`review`).
+- `providers.rs` — Apple and Deezer together, then MusicBrainz + Cover Art
+  Archive if neither matched. Paced per catalogue; a catalogue that fails is
+  paused for ten minutes. Images are fetched only from known hosts,
+  redirects included.
+- `scout.rs` — the background pass. "Could not ask" is stored as `retry`
+  (again after 2 days), never as `none` (again after 90).
+- `store.rs` — `gateway-state.covers.sqlite`, migrations in
+  `migrations-covers/`. Each row keeps a hash of the cover it was compared
+  with: a new cover id with the same bytes keeps the result, different bytes
+  start over.
+- `serve.rs` — sizes are made on demand and cached in L2 under
+  `betterCover|…`, with the picture's version in the key.
+
+Only album ids (`al-…`) are replaced. Song and artist images are not.
+
 ## Lyrics (`lyrics/`)
 
 Per-track lyrics for `/v1/lyrics/*`. The split to know: **storage lives in

@@ -33,6 +33,40 @@ pub struct Config {
     /// Per-track lyrics resolution (`GET /v1/lyrics/:track_id`).
     #[serde(default)]
     pub lyrics: LyricsConfig,
+    /// Larger copies of small album covers. See `crate::covers`.
+    #[serde(default)]
+    pub covers: CoversConfig,
+}
+
+/// `[covers]` — finds and serves larger copies of small album covers.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct CoversConfig {
+    /// Master switch, **off by default**: the lookup sends artist and album
+    /// names to public catalogues. Turning it off again brings the original
+    /// covers back; what was found stays stored.
+    pub enabled: bool,
+    /// `false` keeps serving covers found earlier but looks up no more.
+    pub external_lookup: bool,
+    /// Pause between passes over the library. A pass only asks about albums
+    /// it has not examined yet. At least a minute.
+    pub interval_seconds: u64,
+    /// Per-request timeout against the catalogues.
+    pub timeout_seconds: u64,
+    /// Outbound User-Agent.
+    pub user_agent: String,
+}
+
+impl Default for CoversConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            external_lookup: true,
+            interval_seconds: 3600,
+            timeout_seconds: 20,
+            user_agent: default_lyrics_user_agent(),
+        }
+    }
 }
 
 /// `[discovery]` — the background catalog watcher that feeds the

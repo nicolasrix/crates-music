@@ -227,6 +227,26 @@ A **failure is never cached**: a provider 404 stores a miss for
 endpoint answers 503, so a brief outage can't render as "this song has no
 lyrics" for a week.
 
+### `[covers]` (optional)
+
+Larger copies of small album covers. **Off by default**, because the
+lookup sends artist and album names to Apple, Deezer and MusicBrainz (one
+search per album and catalogue, from the gateway, nothing about the
+listener). See [music-gateway](./components/music-gateway.md#covers-covers)
+for how a match is decided.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `enabled` | bool | no | `false` | Master switch. Off means original covers and no lookups; what was found stays stored. |
+| `external_lookup` | bool | no | `true` | `false` keeps serving covers already found but looks up no more. |
+| `interval_seconds` | u64 | no | `3600` | Pause between passes. A pass only asks about albums it has not settled. Minimum 60. |
+| `timeout_seconds` | u64 | no | `20` | Per-request timeout against the catalogues. |
+| `user_agent` | string | no | `crates-music/<version> (self-hosted)` | Outbound User-Agent. |
+
+Results are kept in `gateway-state.covers.sqlite` next to the state DB,
+roughly 0.4 MB per replaced album. Deleting that file (gateway stopped)
+undoes the feature completely.
+
 ## CLI config (`~/.config/crates-music/config.toml`)
 
 The `music` CLI looks up its config via [`directories`](https://crates.io/crates/directories):
@@ -288,6 +308,9 @@ Cache directory follows the same XDG layout under
 | `DISCOVERY_INTERVAL_SECONDS` | — | `gen_config.py` → `[discovery] interval_seconds`. Unset → gateway default `300`. `0` → boot sweep only. |
 | `DISCOVERY_FULL_INTERVAL_SECONDS` | — | `gen_config.py` → `[discovery] full_interval_seconds`. Unset → gateway default `86400`. `0` → boot sweep only. |
 | `DISCOVERY_RECENT_ALBUMS` | — | `gen_config.py` → `[discovery] recent_albums`. Unset → gateway default `50`. Must be > 0. |
+| `COVERS_ENABLED` | — | `gen_config.py` → `[covers] enabled`. Unset → gateway default `false`. |
+| `COVERS_EXTERNAL_LOOKUP` | — | `gen_config.py` → `[covers] external_lookup`. Unset → gateway default `true`. |
+| `COVERS_INTERVAL_SECONDS` | — | `gen_config.py` → `[covers] interval_seconds`. Unset → gateway default `3600`. Must be > 0. |
 
 ### Embedder
 
