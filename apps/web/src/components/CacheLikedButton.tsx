@@ -101,21 +101,9 @@ export function CacheLikedButton() {
     <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
       <button
         type="button"
-        className="text-sm"
+        className="btn-secondary"
         onClick={() => void run()}
         disabled={busy}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          padding: "6px 10px",
-          background: "var(--bg-elevated)",
-          border: "1px solid var(--border)",
-          borderRadius: "var(--radius-1, 2px)",
-          color: "var(--fg)",
-          cursor: busy ? "default" : "pointer",
-          opacity: busy ? 0.6 : 1,
-        }}
       >
         <Download size={14} strokeWidth={1.5} />
         cache liked content

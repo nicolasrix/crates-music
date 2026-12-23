@@ -83,7 +83,7 @@ function TracksAll() {
     <Layout breadcrumb={`tracks · ${MODE_LABEL.all}`}>
       <div className="section">
         <div className="section-head">
-          <h2>{MODE_LABEL.all}</h2>
+          <h2>{MODE_LABEL.all} tracks</h2>
           {tracks.length > 0 && (
             <span className="count tabular">{tracks.length} loaded</span>
           )}
@@ -141,7 +141,7 @@ function TracksHighlight({ mode }: { mode: Exclude<ListMode, "all"> }) {
     <Layout breadcrumb={`tracks · ${MODE_LABEL[mode]}`}>
       <div className="section">
         <div className="section-head">
-          <h2>{MODE_LABEL[mode]}</h2>
+          <h2>{MODE_LABEL[mode]} tracks</h2>
           {q.data && <span className="count tabular">{q.data.length}</span>}
         </div>
         <p className="lead">{lead}</p>

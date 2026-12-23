@@ -223,7 +223,6 @@
 @media (max-width: 768px) {
   .lyrics-panel {
     left: 0;
-    bottom: calc(var(--player-h-mobile) + var(--safe-b));
   }
   .lyrics-body {
     padding: 35vh var(--space-3);
@@ -239,5 +238,12 @@
   }
   .lyrics-line {
     font-size: 1.125rem;
+  }
+}
+
+/* The player only switches to its taller phone layout here. */
+@media (max-width: 640px) {
+  .lyrics-panel {
+    bottom: calc(var(--player-h-mobile) + var(--safe-b));
   }
 }

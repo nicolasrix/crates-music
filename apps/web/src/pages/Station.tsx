@@ -90,43 +90,25 @@ export function Station() {
           </h2>
         </div>
         <p className="text-fg-muted text-sm" style={{ marginBottom: 12 }}>
-          describe the mood, era, vibe — anything the CLaMP 3 text encoder
-          can map into the same space as the audio: "sunny afternoon",
-          "late night drive", "raw 90s indie".
+          describe a sound, style or era: "smooth jazz", "boom bap hip hop",
+          "raw 90s indie".
         </p>
 
         <form
           onSubmit={onSubmit}
-          style={{ display: "flex", gap: 8, alignItems: "center" }}
+          className="station-form"
         >
           <input
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="sunny afternoon"
+            placeholder="smooth jazz"
             aria-label="station prompt"
             maxLength={500}
             autoFocus
-            style={{
-              flex: 1,
-              padding: "8px 12px",
-              fontSize: "0.95em",
-              background: "var(--bg-elevated)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-1, 2px)",
-              color: "var(--fg)",
-            }}
           />
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              color: "var(--fg-muted)",
-              fontSize: "0.85em",
-            }}
-          >
-            n
+          <label>
+            tracks
             <input
               type="number"
               value={n}
@@ -140,14 +122,6 @@ export function Station() {
                   ),
                 )
               }
-              style={{
-                width: 60,
-                padding: "6px 8px",
-                background: "var(--bg-elevated)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-1, 2px)",
-                color: "var(--fg)",
-              }}
             />
           </label>
           <button
@@ -156,7 +130,6 @@ export function Station() {
               status.kind === "loading" || text.trim().length === 0
             }
             className="btn-primary"
-            style={{ padding: "8px 16px" }}
           >
             {status.kind === "loading" ? "thinking…" : "play"}
           </button>
@@ -224,7 +197,6 @@ function StatusBanner({
             type="button"
             className="btn-secondary"
             onClick={() => onPlayAll(status.tracks)}
-            style={{ padding: "4px 12px" }}
           >
             play all
           </button>

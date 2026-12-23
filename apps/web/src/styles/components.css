@@ -363,6 +363,9 @@ body {
   font-size: var(--text-2xl);
   font-weight: var(--weight-semibold);
 }
+/* Tailwind's reset makes svg a block, which pushed heading icons onto
+   their own line. */
+.section h2 > svg { display: inline-block; }
 .section .count {
   margin-left: auto;
   color: var(--fg-faint);
@@ -1293,7 +1296,7 @@ button.cover-thumb:focus-visible .thumb-play {
   position: relative;
   flex: 1 1 auto;
   height: 4px;
-  background: var(--surface-3);
+  background: color-mix(in oklab, var(--fg) 18%, transparent);
   border-radius: var(--radius-full);
   cursor: pointer;
   touch-action: none;
@@ -1349,7 +1352,7 @@ button.cover-thumb:focus-visible .thumb-play {
   position: relative;
   width: 80px;
   height: 4px;
-  background: var(--surface-3);
+  background: color-mix(in oklab, var(--fg) 18%, transparent);
   border-radius: var(--radius-full);
   cursor: pointer;
   touch-action: none;
@@ -1386,6 +1389,61 @@ button.cover-thumb:focus-visible .thumb-play {
 }
 .volume-bar:hover .thumb,
 .volume-bar.is-dragging .thumb { opacity: 1; }
+
+/* Text buttons. */
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out-soft);
+}
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+.btn-secondary {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--fg);
+}
+.btn-secondary:hover:not(:disabled) { background: var(--surface-3); }
+.btn-primary:disabled,
+.btn-secondary:disabled { opacity: 0.5; cursor: default; }
+
+/* Station prompt: one row on desktop; on phones the prompt takes its own
+   line above the count and the play button. */
+.station-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.station-form input {
+  min-height: 34px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  color: var(--fg);
+  font-size: var(--text-base);
+}
+.station-form input[type="text"] { flex: 1 1 260px; min-width: 0; }
+.station-form input[type="number"] { width: 72px; }
+.station-form label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
 
 /* Pill for diagnostics ratings, badges. */
 .pill {
@@ -1625,6 +1683,9 @@ button.cover-thumb:focus-visible .thumb-play {
   grid-template-columns: 1fr 1fr;
   gap: var(--space-6);
 }
+/* Half-width sections are too narrow for cards side by side: cover, ⋯ and
+   padding would leave no room for the title. Stack them instead. */
+.search-grid .hero-strip { grid-template-columns: 1fr; }
 @media (max-width: 1100px) {
   .search-grid {
     grid-template-columns: 1fr;
@@ -1632,19 +1693,13 @@ button.cover-thumb:focus-visible .thumb-play {
 }
 /* Search "top results" strip — three featured items per section. All
    three buckets (artists / albums / tracks) use the .search-hero card
-   shape (horizontal: cover + meta column), so a uniform 3×1fr grid
-   works for both the full-width tracks strip and the half-width
-   artists/albums strips inside .search-grid. */
+   shape (horizontal: cover + meta column). Full-width strips fit as many
+   240px cards per row as they can. */
 .hero-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: var(--space-3);
   margin-bottom: var(--space-5);
-}
-@media (max-width: 768px) {
-  .hero-strip {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Featured search-result card. Cover on the left, metadata on the
@@ -1921,15 +1976,32 @@ a.search-hero-title:hover {
   .player .volume { display: none; }
 }
 
-/* --- Tablet (≤900px): the player loses its 560px transport floor. - */
+/* --- Smaller desktops: the player's side cells can't both match its
+   560px transport, so the title keeps a floor and the transport gives. */
+@media (max-width: 1500px) {
+  .player { grid-template-columns: minmax(200px, 1fr) minmax(0, 560px) auto; }
+  .transport-col { min-width: 0; }
+}
+@media (max-width: 1150px) {
+  /* The thumbs keep their tooltips and accessible names. */
+  .player .rec-feedback__label { display: none; }
+  .player .rec-feedback { padding-left: 4px; }
+}
+
+@media (max-width: 1023px) {
+  /* Mute stays when the slider goes. Repeat isn't wired up yet. */
+  .player .volume-bar,
+  .transport .icon-btn[aria-label="repeat"] { display: none; }
+}
+
+/* --- Tablet (≤900px). ---------------------------------------------- */
 @media (max-width: 900px) {
   .player {
-    /* Desktop is `1fr auto 1fr` with the middle column sized by the
-       560px min-width below; once that floor goes, size the middle
-       proportionally instead so the scrubber keeps real width. */
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+    grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr) auto;
   }
-  .transport-col { min-width: 0; max-width: none; }
+  .transport-col { max-width: none; }
+  /* The same actions are on every row; the title needs the width. */
+  .np .row-menu-trigger { display: none; }
   /* The rating + rate-rec pills don't fit alongside the transport at
      tablet widths; they remain reachable from track rows / the queue. */
   .player .right-cluster .rec-feedback { display: none; }
@@ -1980,6 +2052,9 @@ a.search-hero-title:hover {
   /* Title + action-button rows wrap instead of overflowing when a long
      heading meets a button (e.g. "downloads & cache" + "free up space"). */
   .section .section-head { flex-wrap: wrap; row-gap: var(--space-2); }
+  /* Small enough for "recently added albums" to share its line with the
+     "all albums" link. */
+  .section h2 { font-size: var(--text-xl); }
   /* Stack the hero: cover on top, meta below. The desktop layout pins
      the cover beside the meta with align-items:flex-end — at phone width
      the short cover floats mid-column while the title wraps above it,
@@ -2009,39 +2084,35 @@ a.search-hero-title:hover {
   }
 }
 
-/* --- Small phone (≤640px): two-row player, condensed tables. ------ */
+/* --- Small phone (≤640px): three-row player, condensed tables. ---- */
 @media (max-width: 640px) {
   .player {
-    /* Row 1: now-playing | transport | queue. Row 2: full-width
-       scrubber. `display: contents` dissolves .transport-col so its
-       two children participate in this grid directly — no JSX change. */
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-rows: auto auto;
+    /* Row 1: now-playing | lyrics, output, queue. Row 2: scrubber.
+       Row 3: transport. All the buttons in one row need ~360px, which
+       left the title no width at all. `display: contents` dissolves
+       .transport-col so its two children join this grid directly. */
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 40px 16px 44px;
     grid-template-areas:
-      "np transport extra"
-      "scrub scrub scrub";
-    height: auto;
-    gap: var(--space-2);
-    row-gap: 2px;
-    padding: 8px var(--space-3) calc(8px + var(--safe-b));
+      "np extra"
+      "scrub scrub"
+      "transport transport";
+    height: calc(var(--player-h-mobile) + var(--safe-b));
+    gap: 4px var(--space-2);
+    padding: 8px var(--space-3) calc(6px + var(--safe-b));
   }
   .np { grid-area: np; }
   .transport-col { display: contents; }
-  .transport { grid-area: transport; }
+  .transport { grid-area: transport; justify-content: space-evenly; width: 100%; }
+  .transport .icon-btn { width: 44px; height: 44px; }
   .transport-col .scrub { grid-area: scrub; }
   .right-cluster { grid-area: extra; }
   .np .cover { width: 40px; height: 40px; }
-  /* The two-row player is height:auto here, so --player-h understates
-     it — pin the toast stack above the real-world worst case. */
   .toast-viewport {
-    bottom: calc(118px + var(--safe-b));
+    bottom: calc(var(--player-h-mobile) + var(--safe-b) + 12px);
   }
-  /* Squeeze-outs: the now-playing ⋯-menu (same actions are on every
-     row), the rate-rec / rating pills (hidden at ≤900px already), the
-     volume slider, and the perpetually-disabled repeat button. */
-  .np .row-menu-trigger { display: none; }
+  /* Hardware buttons own volume on phones. */
   .player .volume { display: none; }
-  .transport .icon-btn[aria-label="repeat"] { display: none; }
 
   /* Tables: drop the row-number column (title taps still play) and the
      album column (gone at ≤900px); fix the layout so long titles

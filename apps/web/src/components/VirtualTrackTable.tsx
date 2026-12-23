@@ -97,9 +97,9 @@ export function VirtualTrackTable({
 
   const virtualItems = virtualizer.getVirtualItems();
   const totalSize = virtualizer.getTotalSize();
-  // Base columns: num + title + artist + time + menu = 5.
-  // Optional: +1 if showAlbum, +1 if renderCover.
-  const colCount = 5 + (showAlbum ? 1 : 0) + (renderCover ? 1 : 0);
+  // The spacer rows below hold one plain cell on purpose. Phones hide some
+  // columns, and a colSpan counting them all would make the fixed-layout
+  // table reserve width for columns that aren't there.
 
   // Convert absolute-from-document positions into list-relative paddings.
   // (vi.start includes scrollMargin; subtracting gives the position
@@ -126,7 +126,7 @@ export function VirtualTrackTable({
         <tbody>
           {paddingTop > 0 && (
             <tr aria-hidden style={{ height: paddingTop }}>
-              <td colSpan={colCount} />
+              <td />
             </tr>
           )}
           {virtualItems.map((vi) => {
@@ -147,7 +147,7 @@ export function VirtualTrackTable({
           })}
           {paddingBottom > 0 && (
             <tr aria-hidden style={{ height: paddingBottom }}>
-              <td colSpan={colCount} />
+              <td />
             </tr>
           )}
         </tbody>
