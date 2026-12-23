@@ -20,6 +20,8 @@ import { ArtistTable } from "../components/ArtistTable";
 import { Layout } from "../components/Layout";
 import { TrackHeroCard } from "../components/TrackHeroCard";
 import { TrackTable } from "../components/TrackTable";
+import { usePageTint } from "../components/usePageTint";
+import { trackTint } from "../color/pageTint";
 import { Link, useRoute } from "../router";
 import { usePlayback } from "../sync/usePlayback";
 
@@ -78,9 +80,15 @@ export function Search() {
     };
   }, [q.data, knownArtistsQ.data]);
 
+  // Albums first: their art is more colourful than artist photos.
+  const palette = usePageTint(
+    [ranked?.albums[0], trackTint(ranked?.tracks[0]), ranked?.artists[0]],
+    q.isLoading,
+  );
+
   if (query.length === 0) {
     return (
-      <Layout breadcrumb="search">
+      <Layout breadcrumb="search" palette={palette}>
         <div className="section">
           <div className="section-head">
             <h2>search</h2>
@@ -99,7 +107,7 @@ export function Search() {
   const qParam = `?q=${encodeURIComponent(query)}`;
 
   return (
-    <Layout breadcrumb={`search · ${query}`}>
+    <Layout breadcrumb={`search · ${query}`} palette={palette}>
       <div className="section">
         <div className="section-head">
           <h2>search</h2>

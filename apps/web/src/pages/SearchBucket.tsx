@@ -16,6 +16,8 @@ import { AlbumTable } from "../components/AlbumTable";
 import { ArtistTable } from "../components/ArtistTable";
 import { Layout } from "../components/Layout";
 import { TrackTable } from "../components/TrackTable";
+import { usePageTint } from "../components/usePageTint";
+import { trackTint } from "../color/pageTint";
 import { useRoute } from "../router";
 import { usePlayback } from "../sync/usePlayback";
 
@@ -74,9 +76,15 @@ export function SearchBucket({ bucket }: { bucket: BucketKind }) {
     };
   }, [q.data, knownArtistsQ.data]);
 
+  // Same order as the overview, so "see all" keeps its colour.
+  const palette = usePageTint(
+    [ranked?.albums[0], trackTint(ranked?.tracks[0]), ranked?.artists[0]],
+    q.isLoading,
+  );
+
   if (query.length === 0) {
     return (
-      <Layout breadcrumb={`search · ${HEADING[bucket]}`}>
+      <Layout breadcrumb={`search · ${HEADING[bucket]}`} palette={palette}>
         <div className="section">
           <div className="section-head">
             <h2>{HEADING[bucket]}</h2>
@@ -90,7 +98,10 @@ export function SearchBucket({ bucket }: { bucket: BucketKind }) {
   const items = ranked?.[bucket] ?? [];
 
   return (
-    <Layout breadcrumb={`search · ${query} · ${HEADING[bucket]}`}>
+    <Layout
+      breadcrumb={`search · ${query} · ${HEADING[bucket]}`}
+      palette={palette}
+    >
       <div className="section">
         <div className="section-head">
           <h2>{HEADING[bucket]}</h2>

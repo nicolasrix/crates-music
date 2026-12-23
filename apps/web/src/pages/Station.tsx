@@ -21,6 +21,8 @@ import {
 import { getSong } from "../api/client";
 import { Layout } from "../components/Layout";
 import { TrackTable } from "../components/TrackTable";
+import { usePageTint } from "../components/usePageTint";
+import { trackTint } from "../color/pageTint";
 import type { Track } from "../api/types";
 import { usePlayback } from "../sync/usePlayback";
 
@@ -43,6 +45,12 @@ export function Station() {
   const [n, setN] = useState(DEFAULT_N);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const { playList } = usePlayback();
+
+  // The playing song colours the page until a prompt returns tracks.
+  const palette = usePageTint(
+    [status.kind === "ready" ? trackTint(status.tracks[0]) : null],
+    status.kind === "loading",
+  );
 
   async function run() {
     const trimmed = text.trim();
@@ -77,7 +85,7 @@ export function Station() {
   }
 
   return (
-    <Layout breadcrumb="station">
+    <Layout breadcrumb="station" palette={palette}>
       <div className="section">
         <div className="section-head">
           <h2>
